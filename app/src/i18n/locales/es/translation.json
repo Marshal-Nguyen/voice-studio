@@ -1,0 +1,2074 @@
+{
+  "readiness": {
+    "capability": {
+      "speech": "Voz",
+      "dictation": "Dictado",
+      "transcription": "Transcripción",
+      "writing_help": "Ayuda de escritura"
+    },
+    "state": {
+      "ready": "Listo",
+      "not_downloaded": "No descargado",
+      "downloading": "Descargando",
+      "loading": "Cargando",
+      "needs_setup": "Requiere configuración",
+      "error": "Error"
+    },
+    "actions": {
+      "download": "Descargar",
+      "retry": "Reintentar",
+      "chooseAnother": "Elegir otro"
+    },
+    "banner": {
+      "downloading": "{{capability}}: descargando {{model}}…"
+    },
+    "reason": {
+      "notDownloaded": "{{capability}}: el modelo {{model}} aún no se ha descargado.",
+      "notDownloadedSize": "{{capability}}: el modelo {{model}} aún no se ha descargado ({{size}}).",
+      "loading": "Cargando {{model}}…",
+      "unavailable": "{{capability}}: {{model}} no puede ejecutarse en este equipo.",
+      "unknownModel": "{{capability}}: no se encontró el modelo {{model}}.",
+      "error": "{{capability}}: {{model}} tuvo un error. Inténtalo de nuevo."
+    },
+    "status": {
+      "title": "Estado del motor",
+      "allReady": "Todo está listo",
+      "needsAttention": "Algo requiere atención"
+    },
+    "serverDown": {
+      "title": "El motor de Voicebox no está en ejecución.",
+      "openLogs": "Abrir registros"
+    },
+    "dictate": {
+      "needsSetup": "El dictado requiere configuración. Sigue la lista de esta página."
+    }
+  },
+  "common": {
+    "cancel": "Cancelar",
+    "save": "Guardar",
+    "delete": "Eliminar",
+    "edit": "Editar",
+    "close": "Cerrar",
+    "confirm": "Confirmar",
+    "loading": "Cargando…",
+    "error": "Error",
+    "unknown": "Desconocido",
+    "unknownError": "Error desconocido"
+  },
+  "nav": {
+    "generate": "Generar",
+    "stories": "Historias",
+    "captures": "Capturas",
+    "voices": "Voces",
+    "effects": "Efectos",
+    "audio": "Audio",
+    "models": "Modelos",
+    "settings": "Ajustes",
+    "updateBadge": "Actualizar",
+    "dubbing": "Dubbing",
+    "preview": "Vista previa",
+    "home": "Inicio",
+    "label": "Navegación principal",
+    "showLabels": "Mostrar etiquetas",
+    "hideLabels": "Ocultar etiquetas",
+    "sub": {
+      "allVoices": "Todas las voces",
+      "newClone": "Nueva clonación",
+      "describeVoice": "Describir una voz"
+    }
+  },
+  "home": {
+    "greeting": {
+      "morning": "Buenos días",
+      "afternoon": "Buenas tardes",
+      "evening": "Buenas noches"
+    },
+    "start": "Empieza algo",
+    "cards": {
+      "generate": {
+        "title": "Generar",
+        "description": "Convierte texto en voz con cualquiera de tus voces."
+      },
+      "newVoice": {
+        "title": "Nueva voz",
+        "description": "Clona una voz a partir de una muestra corta o descríbela."
+      },
+      "dictate": {
+        "title": "Dictar",
+        "description": "Habla y obtén texto limpio para pegar donde quieras."
+      },
+      "stories": {
+        "title": "Historias",
+        "description": "Organiza tomas de varias voces en una línea de tiempo."
+      },
+      "effects": {
+        "title": "Efectos",
+        "description": "Crea cadenas de efectos y aplícalas a las voces."
+      },
+      "mcp": {
+        "title": "Agentes y MCP",
+        "description": "Deja que los agentes de IA hablen con tus voces."
+      }
+    },
+    "takes": {
+      "title": "Tomas recientes",
+      "viewAll": "Ver todas",
+      "play": "Reproducir toma de {{name}}",
+      "pause": "Pausar toma de {{name}}",
+      "open": "Abrir",
+      "generating": "Generando…",
+      "emptyTitle": "Tus generaciones aparecerán aquí",
+      "emptyDescription": "Escribe una frase en Generar y tus tomas aparecerán aquí."
+    },
+    "voices": {
+      "title": "Voces",
+      "viewAll": "Todas las voces",
+      "use": "Usar",
+      "useNamed": "Usar {{name}} en Generar",
+      "takes_one": "{{count}} toma",
+      "takes_many": "{{count}} tomas",
+      "takes_other": "{{count}} tomas",
+      "emptyTitle": "Crea tu primera voz",
+      "emptyDescription": "Clónala desde una grabación corta o descríbela con palabras.",
+      "emptyClone": "Clonar una voz"
+    }
+  },
+  "captures": {
+    "title": "Capturas",
+    "beta": "Beta",
+    "searchPlaceholder": "Buscar transcripciones…",
+    "snippetEmpty": "(sin transcripción)",
+    "noTranscriptError": "La captura aún no tiene transcripción",
+    "captureCardLabel": "Captura · {{when}}",
+    "header": {
+      "modelSummary": "{{stt}} · Qwen3 · {{llm}}"
+    },
+    "source": {
+      "dictation": "Dictado",
+      "recording": "Grabación",
+      "file": "Archivo"
+    },
+    "transcript": {
+      "refined": "Refinada",
+      "raw": "En bruto",
+      "refinedHint": "Refinada con Qwen3 · {{model}}",
+      "rawHint": "Transcrita con Whisper {{model}}"
+    },
+    "actions": {
+      "configure": "Configurar",
+      "import": "Importar",
+      "importHint": "Import an audio or video file (mp4, mov, mkv, webm, m4v) to transcribe",
+      "importing": "Subiendo…",
+      "dictate": "Dictar",
+      "stop": "Detener",
+      "copy": "Copiar",
+      "refine": "Refinar",
+      "reRefine": "Volver a refinar",
+      "export": "Exportar",
+      "exportDropdownLabel": "Exportar captura como",
+      "exportAudio": "Audio (WAV)",
+      "exportTranscript": "Transcripción (TXT)",
+      "exportMarkdown": "Markdown (MD)",
+      "exportSrt": "Subtítulos (SRT)",
+      "exportVtt": "Subtítulos (VTT)",
+      "delete": "Eliminar",
+      "playAs": "Reproducir como {{name}}",
+      "playAsFallback": "Reproducir como…",
+      "playAsGenerating": "Generando…",
+      "playAsStop": "Detener · {{name}}",
+      "playAsStopFallback": "Detener · Voz",
+      "playAsDropdownLabel": "Reproducir transcripción como",
+      "playAsUnsupportedLanguage": "La generación de voz aún no admite {{language}}, así que esta captura no se puede reproducir con una voz."
+    },
+    "empty": {
+      "noMatches": "Ninguna captura coincide con \"{{query}}\"",
+      "none": "Aún no hay capturas.",
+      "loading": "Cargando capturas…",
+      "pickOne": "Elige una captura para ver la transcripción.",
+      "holdToRecord": "Mantén pulsado para grabar",
+      "toggleHandsFree": "Alternar manos libres",
+      "pressShortcut": "Pulsa el atajo en cualquier parte de tu equipo para iniciar tu primera captura.",
+      "turnOnShortcut": "Activa el atajo global para dictar desde cualquier sitio — o haz clic en Dictar arriba para una captura dentro de la app.",
+      "openSettings": "Abrir ajustes de Capturas"
+    },
+    "deleteDialog": {
+      "title": "Eliminar captura",
+      "description": "Esto eliminará permanentemente la captura, su audio y su transcripción. No se puede deshacer.",
+      "deleting": "Eliminando…"
+    },
+    "toast": {
+      "deleteFailed": "Error al eliminar",
+      "playAsFailed": "Error al reproducir como",
+      "noVoice": "Sin perfil de voz",
+      "noVoiceDescription": "Crea un perfil de voz antes de usar Reproducir como.",
+      "transcriptCopied": "Transcripción copiada",
+      "copyFailed": "Error al copiar",
+      "exportSuccess": "Exportado a {{path}}",
+      "exportFailed": "Error al exportar",
+      "exportEmpty": "Nada que exportar",
+      "shortcutNotArmed": "Atajo activado, pero aún no listo",
+      "shortcutNotArmedDescription_one": "{{names}} aún necesita descargarse. Abre la pestaña Capturas para empezar.",
+      "shortcutNotArmedDescription_other": "{{names}} aún necesitan descargarse. Abre la pestaña Capturas para empezar."
+    },
+    "pill": {
+      "recording": "Grabando",
+      "transcribing": "Transcribiendo",
+      "refining": "Refinando",
+      "speaking": "Hablando",
+      "completed": "Listo",
+      "copied": "Copiado: pega con ⌘V / Ctrl+V",
+      "stopAria": "Detener grabación",
+      "errorFallback": "Algo salió mal",
+      "errorCopyTooltip": "Haz clic para copiar el error"
+    },
+    "chord": {
+      "capturing": "Capturando…",
+      "pressShortcut": "Pulsa tu atajo",
+      "noKeys": "Aún no hay teclas",
+      "unsupported": "\"{{key}}\" no se admite en combinaciones. Prueba con un modificador o una tecla de letra.",
+      "notSet": "Sin definir"
+    },
+    "readiness": {
+      "title": "Algunas cosas antes de que puedas dictar",
+      "subheading": "El atajo permanece desactivado hasta que todo lo de abajo esté listo.",
+      "downloadButton": "Descargar",
+      "downloading": "Descargando…",
+      "downloadingPercent": "Descargando… {{pct}}%",
+      "downloadStarted": "Descarga iniciada",
+      "downloadStartedDescription": "{{name}} se está descargando. El atajo se activará cuando termine.",
+      "downloadFailed": "Error de descarga",
+      "stt": {
+        "label": "{{name}} (voz a texto)",
+        "ready": "Modelo descargado.",
+        "missing": "Necesario para transcribir tu audio",
+        "missingWithSize": "Necesario para transcribir tu audio · {{size}}"
+      },
+      "llm": {
+        "label": "{{name}} (refinamiento)",
+        "ready": "Modelo descargado.",
+        "missing": "Limpia la transcripción en bruto antes de pegar",
+        "missingWithSize": "Limpia la transcripción en bruto antes de pegar · {{size}}"
+      },
+      "inputMonitoring": {
+        "label": "Permiso de Monitorización de entrada",
+        "ready": "macOS permite que Voicebox detecte tu atajo global.",
+        "missing": "macOS debe permitir que Voicebox detecte el atajo global.",
+        "openSettings": "Abrir Ajustes"
+      },
+      "accessibility": {
+        "label": "Permiso de Accesibilidad",
+        "ready": "Voicebox puede pegar transcripciones en otras apps.",
+        "missing": "Necesario para que las transcripciones se peguen en la app activa.",
+        "openSettings": "Abrir Ajustes"
+      }
+    },
+    "permissions": {
+      "accessibility": {
+        "title": "Concede el permiso de Accesibilidad para habilitar el pegado automático",
+        "body": "Voicebox necesita <path>Ajustes del Sistema → Privacidad y seguridad → Accesibilidad</path> para pegar transcripciones en otras apps. Tu dictado igualmente aparece en la pestaña Capturas sin él.",
+        "openSettings": "Abrir Ajustes",
+        "recheck": "Ya lo he activado",
+        "rechecking": "Comprobando…",
+        "stillMissing": "Sigue sin detectarse. macOS suele requerir salir y reabrir Voicebox tras cambiar el permiso."
+      },
+      "inputMonitoring": {
+        "title": "Concede Monitorización de entrada para habilitar el atajo global",
+        "body": "Voicebox necesita <path>Ajustes del Sistema → Privacidad y seguridad → Monitorización de entrada</path> para detectar tu combinación de dictado. La opción está activada, pero macOS bloquea los eventos de teclado hasta que lo permitas.",
+        "openSettings": "Abrir Ajustes",
+        "recheck": "Ya lo he activado",
+        "rechecking": "Comprobando…",
+        "stillMissing": "Sigue sin detectarse. macOS suele requerir salir y reabrir Voicebox tras cambiar el permiso."
+      }
+    }
+  },
+  "voicesTab": {
+    "title": "Voces",
+    "loading": "Cargando voces…",
+    "searchPlaceholder": "Buscar voces…",
+    "newVoice": "Nueva voz",
+    "avatarAlt": "Avatar de {{name}}",
+    "selectChannels": "Seleccionar canales…",
+    "channelDefaultLabel": "{{name}} (Predeterminado)",
+    "columns": {
+      "name": "Nombre",
+      "language": "Idioma",
+      "generations": "Generaciones",
+      "samples": "Muestras",
+      "effects": "Efectos",
+      "channels": "Canales"
+    }
+  },
+  "voiceInspector": {
+    "loading": "Cargando…",
+    "defaultEffectsHint": "Se aplican automáticamente a las nuevas generaciones con esta voz.",
+    "fields": {
+      "description": "Descripción"
+    },
+    "toast": {
+      "invalidImageFormat": "Selecciona PNG, JPG o WebP",
+      "avatarUpdated": "Avatar actualizado",
+      "savedDescription": "\"{{name}}\" guardada."
+    }
+  },
+  "audioChannels": {
+    "title": "Canales de audio",
+    "newChannel": "Nuevo canal",
+    "loading": "Cargando…",
+    "confirmDelete": "¿Eliminar este canal?",
+    "noVoicesAssigned": "Sin voces asignadas",
+    "selectDevice": "Seleccionar dispositivo",
+    "addDevice": "Añadir dispositivo",
+    "addVoice": "Añadir voz",
+    "defaultSuffix": "predeterminado",
+    "empty": {
+      "message": "Aún no hay canales de audio. Crea tu primer canal para enrutar voces a dispositivos concretos.",
+      "action": "Crear canal"
+    },
+    "labels": {
+      "outputDevices": "Dispositivos de salida",
+      "assignedVoices": "Voces asignadas"
+    },
+    "devices": {
+      "title": "Dispositivos disponibles",
+      "defaultNote": "El canal predeterminado usa el dispositivo predeterminado del sistema",
+      "toggleHint": "Haz clic en los dispositivos para añadirlos o quitarlos del canal seleccionado",
+      "selectHint": "Selecciona un canal para asignar dispositivos",
+      "empty": "No se encontraron dispositivos de audio",
+      "requiresTauri": "La selección de dispositivos de audio requiere Tauri"
+    },
+    "fields": {
+      "name": "Nombre del canal",
+      "namePlaceholder": "p. ej., Cable virtual, Emisión"
+    },
+    "createDialog": {
+      "title": "Crear canal de audio",
+      "description": "Crea un nuevo canal de audio (bus) para enrutar voces a dispositivos de salida concretos.",
+      "action": "Crear"
+    },
+    "editDialog": {
+      "title": "Editar canal",
+      "description": "Actualiza los ajustes del canal y las asignaciones de voz."
+    }
+  },
+  "profileForm": {
+    "createTitle": "Crear voz",
+    "editTitle": "Editar voz",
+    "createDescription": "Crea un nuevo perfil de voz a partir de una muestra de audio o de una voz integrada.",
+    "editDescription": "Actualiza los detalles de tu perfil de voz y gestiona las muestras.",
+    "draftRestored": "Borrador restaurado",
+    "discard": "Descartar",
+    "source": {
+      "clone": "Clonar desde audio",
+      "builtin": "Voz integrada",
+      "design": "Describir una voz"
+    },
+    "builtin": {
+      "hint": "Elige una voz prediseñada. Estas no requieren una muestra de audio.",
+      "badge": "Voz integrada",
+      "note": "Este perfil usa una voz integrada. La voz no se puede cambiar después de crearlo."
+    },
+    "design": {
+      "hint": "Describe la voz que quieres en lenguaje natural. No hace falta una muestra de audio.",
+      "placeholder": "Un hombre mayor de voz cálida y rasposa, con un acento escocés pausado y un punto de guasa.",
+      "engineNote": "Usa Qwen VoiceDesign",
+      "badge": "Voz diseñada",
+      "note": "Este perfil usa una voz descrita. Si editas la descripción, cambiará cómo suenan las nuevas generaciones.",
+      "startingPoints": {
+        "label": "Start from",
+        "items": {
+          "narrator": "Narrator",
+          "newsreader": "Newsreader",
+          "bedtime": "Bedtime story",
+          "whisper": "Whisper",
+          "sage": "Old sage",
+          "hype": "Hype",
+          "kid": "Kid",
+          "villain": "Villain",
+          "helpdesk": "Helpdesk",
+          "meditation": "Meditation",
+          "radio": "Late-night radio",
+          "professor": "Professor",
+          "gamer": "Streamer"
+        }
+      },
+      "details": {
+        "title": "Details",
+        "updating": "Updating",
+        "error": "Couldn't read the description. Check that the server is running.",
+        "unset": "Not set",
+        "fields": {
+          "gender": "Gender",
+          "age": "Age",
+          "pitch": "Pitch",
+          "pace": "Pace",
+          "accent": "Accent"
+        },
+        "values": {
+          "male": "Male",
+          "female": "Female",
+          "neutral": "Neutral",
+          "child": "Child",
+          "young_adult": "Young adult",
+          "middle_aged": "Middle-aged",
+          "elderly": "Older",
+          "low": "Low",
+          "high": "High",
+          "slow": "Slow",
+          "fast": "Fast",
+          "american": "American",
+          "british": "British",
+          "english": "English",
+          "scottish": "Scottish",
+          "irish": "Irish",
+          "welsh": "Welsh",
+          "australian": "Australian",
+          "canadian": "Canadian",
+          "new_zealand": "New Zealand",
+          "south_african": "South African",
+          "indian": "Indian",
+          "southern": "Southern",
+          "texan": "Texan",
+          "new_york": "New York",
+          "french": "French",
+          "german": "German",
+          "italian": "Italian",
+          "spanish": "Spanish",
+          "mexican": "Mexican",
+          "russian": "Russian",
+          "japanese": "Japanese",
+          "chinese": "Chinese",
+          "korean": "Korean",
+          "nigerian": "Nigerian",
+          "jamaican": "Jamaican",
+          "cockney": "Cockney",
+          "posh": "Posh"
+        },
+        "tones": {
+          "warm": "Warm",
+          "calm": "Calm",
+          "gravelly": "Gravelly",
+          "raspy": "Raspy",
+          "husky": "Husky",
+          "breathy": "Breathy",
+          "soft": "Soft",
+          "gentle": "Gentle",
+          "bright": "Bright",
+          "cheerful": "Cheerful",
+          "authoritative": "Authoritative",
+          "confident": "Confident",
+          "friendly": "Friendly",
+          "smooth": "Smooth",
+          "rich": "Rich",
+          "crisp": "Crisp",
+          "clear": "Clear",
+          "nasal": "Nasal",
+          "sarcastic": "Sarcastic",
+          "serious": "Serious",
+          "playful": "Playful",
+          "energetic": "Energetic",
+          "whispery": "Whispery",
+          "harsh": "Harsh",
+          "mellow": "Mellow",
+          "sultry": "Sultry",
+          "robotic": "Robotic",
+          "soothing": "Soothing",
+          "dramatic": "Dramatic",
+          "excited": "Excited",
+          "tired": "Tired",
+          "sad": "Sad",
+          "angry": "Angry",
+          "nervous": "Nervous",
+          "wise": "Wise",
+          "stern": "Stern",
+          "formal": "Formal",
+          "casual": "Casual",
+          "melancholic": "Melancholic",
+          "upbeat": "Upbeat",
+          "resonant": "Resonant"
+        }
+      }
+    },
+    "sampleTabs": {
+      "upload": "Subir",
+      "record": "Grabar",
+      "system": "Audio del sistema"
+    },
+    "fields": {
+      "engine": "Motor",
+      "voice": "Voz",
+      "name": "Nombre",
+      "namePlaceholder": "Mi voz",
+      "descriptionLabel": "Descripción (opcional)",
+      "descriptionPlaceholder": "Describe esta voz…",
+      "language": "Idioma",
+      "referenceText": "Texto de referencia",
+      "designPrompt": "Descripción de la voz",
+      "referenceTextPlaceholder": "Introduce el texto exacto hablado en el audio…",
+      "defaultEngine": "Motor predeterminado",
+      "noPreference": "Sin preferencia",
+      "defaultEngineHint": "Selecciona automáticamente este motor cuando se elige el perfil.",
+      "defaultModelSize": "Variante del modelo",
+      "defaultModelSizeHint": "Elige qué variante del modelo usar para evitar descargas inesperadas.",
+      "modelDownloaded": "Descargado",
+      "modelNotDownloaded": "No descargado",
+      "defaultEffects": "Efectos predeterminados",
+      "defaultEffectsHint": "Efectos aplicados automáticamente a todas las nuevas generaciones con esta voz.",
+      "personalityLabel": "Personalidad",
+      "personalityPlaceholder": "p. ej. \"un pirata gruñón que solo habla con metáforas náuticas\"",
+      "personalityHint": "Quién es esta voz y cómo habla. Impulsa el botón Redactar y el interruptor de reescritura en personaje de la página de generación. Déjalo en blanco para ocultar ambos."
+    },
+    "avatar": {
+      "alt": "Vista previa del avatar"
+    },
+    "actions": {
+      "saving": "Guardando…",
+      "saveChanges": "Guardar cambios",
+      "createProfile": "Crear perfil"
+    },
+    "validation": {
+      "nameRequired": "El nombre es obligatorio",
+      "referenceRequired": "El texto de referencia es obligatorio al añadir una muestra",
+      "sampleRequired": "La muestra de audio es obligatoria",
+      "referenceTextRequired": "El texto de referencia es obligatorio",
+      "audioTooLong": "El audio es demasiado largo ({{duration}} s). La duración máxima es {{max}} s.",
+      "audioFailed": "Error al validar el archivo de audio. Prueba con otro archivo."
+    },
+    "toast": {
+      "recordingComplete": "Grabación completada",
+      "recordingCompleteDescription": "El audio se ha grabado correctamente.",
+      "recordingError": "Error de grabación",
+      "systemAudioCaptured": "Audio del sistema capturado",
+      "systemAudioCapturedDescription": "El audio se ha capturado correctamente.",
+      "systemAudioError": "Error de captura de audio del sistema",
+      "transcribeFailed": "Error de transcripción",
+      "transcribeFailedFallback": "Error al transcribir el audio",
+      "noFile": "Ningún archivo seleccionado",
+      "noFileDescription": "Selecciona primero un archivo de audio.",
+      "invalidFile": "Tipo de archivo no válido",
+      "invalidImageFormat": "Selecciona un archivo de imagen (PNG, JPG o WebP)",
+      "fileTooLarge": "Archivo demasiado grande",
+      "imageTooLargeDescription": "La imagen debe ocupar menos de 5 MB",
+      "avatarRemoved": "Avatar eliminado",
+      "avatarRemovedDescription": "La imagen del avatar se ha eliminado correctamente.",
+      "avatarRemoveFailed": "Error al eliminar el avatar",
+      "avatarUploadFailed": "Error al subir el avatar",
+      "avatarUploadFailedFallback": "Error al subir el avatar",
+      "effectsUpdateFailed": "Error al actualizar los efectos",
+      "effectsUpdateFailedFallback": "Error al guardar la cadena de efectos",
+      "voiceUpdated": "Voz actualizada",
+      "voiceUpdatedDescription": "\"{{name}}\" se ha actualizado correctamente.",
+      "noVoiceSelected": "Ninguna voz seleccionada",
+      "noVoiceSelectedDescription": "Selecciona una voz integrada.",
+      "noDesignPrompt": "No se indicó descripción",
+      "noDesignPromptDescription": "Describe la voz que quieres.",
+      "profileCreated": "Perfil creado",
+      "profileCreatedBuiltin": "\"{{name}}\" se ha creado con una voz integrada.",
+      "profileCreatedDesigned": "\"{{name}}\" se ha creado a partir de una descripción de voz.",
+      "profileCreatedSample": "\"{{name}}\" se ha creado con una muestra.",
+      "sampleRequired": "Muestra de audio obligatoria",
+      "sampleRequiredDescription": "Proporciona una muestra de audio para crear el perfil de voz.",
+      "referenceTextRequired": "Texto de referencia obligatorio",
+      "referenceTextRequiredDescription": "Proporciona el texto de referencia para la muestra de audio.",
+      "invalidAudio": "Archivo de audio no válido",
+      "invalidAudioDescription": "La duración del audio es {{duration}} s, pero el máximo es {{max}} s.",
+      "validationError": "Error de validación",
+      "rollbackFailed": "Error al revertir",
+      "rollbackFailedDescription": "El perfil creado no se pudo eliminar tras el fallo de subida de la muestra.",
+      "profileRolledBack": "El perfil se ha revertido.",
+      "sampleFailed": "Error al añadir la muestra",
+      "sampleFailedDescription": "Error al añadir la muestra.",
+      "sampleFailedRolledBack": "Error al añadir la muestra. El perfil se ha revertido.",
+      "saveFailed": "Error al guardar el perfil"
+    }
+  },
+  "audioSample": {
+    "chooseFile": "Elegir archivo",
+    "uploadHint": "Haz clic para elegir un archivo o arrástralo y suéltalo. Duración máxima: 30 segundos.",
+    "fileUploaded": "Archivo subido",
+    "fileLabel": "Archivo: {{name}}",
+    "play": "Reproducir",
+    "pause": "Pausar",
+    "transcribe": "Transcribir",
+    "transcribing": "Transcribiendo…",
+    "remove": "Quitar",
+    "startRecording": "Iniciar grabación",
+    "recordHint": "Haz clic para empezar a grabar. Duración máxima: 30 segundos.",
+    "stopRecording": "Detener grabación",
+    "remaining": "{{time}} restantes",
+    "recordingComplete": "Grabación completada",
+    "recordAgain": "Grabar de nuevo",
+    "startCapture": "Iniciar captura",
+    "systemHint": "Captura el audio de tu sistema. Duración máxima: 30 segundos.",
+    "stopCapture": "Detener captura",
+    "captureComplete": "Captura completada",
+    "captureAgain": "Capturar de nuevo"
+  },
+  "sampleList": {
+    "loading": "Cargando muestras…",
+    "empty": {
+      "title": "Aún no hay muestras",
+      "hint": "Añade tu primera muestra de audio para empezar"
+    },
+    "editing": "Editando transcripción",
+    "placeholder": "Introduce el texto de referencia…",
+    "saving": "Guardando…",
+    "editTranscription": "Editar transcripción",
+    "deleteSample": "Eliminar muestra",
+    "addSample": "Añadir muestra",
+    "note": "Nota: una sola muestra de 30 segundos es el punto ideal. La calidad puede disminuir con varias muestras. En una futura actualización las muestras podrían ser intercambiables y etiquetarse para distintos estilos de la misma voz.",
+    "deleteDialog": {
+      "title": "Eliminar muestra",
+      "description": "¿Seguro que quieres eliminar esta muestra de audio? Esta acción no se puede deshacer.",
+      "deleting": "Eliminando…"
+    },
+    "player": {
+      "play": "Reproducir muestra",
+      "pause": "Pausar muestra",
+      "stop": "Detener",
+      "stopAria": "Detener reproducción",
+      "position": "Posición de reproducción de la muestra",
+      "positionValue": "{{current}} de {{total}}"
+    },
+    "toast": {
+      "invalidText": "Texto no válido",
+      "invalidTextDescription": "El texto de referencia no puede estar vacío.",
+      "updated": "Muestra actualizada",
+      "updatedDescription": "El texto de referencia se ha actualizado correctamente.",
+      "updateFailed": "Error al actualizar",
+      "updateFailedFallback": "Error al actualizar la muestra"
+    }
+  },
+  "profiles": {
+    "card": {
+      "noDescription": "Sin descripción",
+      "designed": "diseñada",
+      "export": "Exportar perfil",
+      "edit": "Editar perfil",
+      "delete": "Eliminar perfil",
+      "selectLabel": "{{name}}, {{language}}. Seleccionar como voz para la generación.",
+      "selectLabelSelected": "{{name}}, {{language}}. Seleccionada como voz para la generación."
+    },
+    "list": {
+      "errorLoading": "Error al cargar los perfiles: {{message}}",
+      "empty": "Aún no hay perfiles de voz. Crea tu primer perfil para empezar.",
+      "createVoice": "Crear voz",
+      "unsupportedNote": "Solo se pueden seleccionar los perfiles de voz compatibles con el modelo actual."
+    },
+    "deleteDialog": {
+      "title": "Eliminar perfil",
+      "body": "¿Seguro que quieres eliminar \"{{name}}\"? También se eliminarán todas las generaciones creadas con esta voz, incluidos sus archivos de audio. Esta acción no se puede deshacer.",
+      "deleting": "Eliminando…"
+    }
+  },
+  "effects": {
+    "title": "Efectos",
+    "newPreset": "Nuevo preajuste",
+    "noDescription": "Sin descripción",
+    "placeholder": "Selecciona un preajuste o crea uno nuevo",
+    "effectCount_one": "{{count}} efecto",
+    "effectCount_other": "{{count}} efectos",
+    "sections": {
+      "builtin": "Integrados",
+      "custom": "Personalizados",
+      "new": "Nuevo"
+    },
+    "badge": {
+      "builtin": "integrado"
+    },
+    "unsaved": {
+      "title": "Preajuste sin guardar",
+      "hint": "Configura los efectos en el panel de la derecha."
+    },
+    "detail": {
+      "newTitle": "Nuevo preajuste",
+      "editTitle": "Editar preajuste",
+      "savePreset": "Guardar preajuste",
+      "saveAsCustom": "Guardar como personalizado",
+      "saving": "Guardando…",
+      "deleting": "Eliminando…"
+    },
+    "fields": {
+      "name": "Nombre",
+      "namePlaceholder": "Mi preajuste…",
+      "description": "Descripción",
+      "descriptionPlaceholder": "Describe qué hace este preajuste…"
+    },
+    "preview": {
+      "label": "Vista previa",
+      "button": "Vista previa",
+      "processing": "Procesando…",
+      "hint": "La vista previa aplica los efectos a la versión limpia sin guardar."
+    },
+    "saveAs": {
+      "title": "Guardar como preajuste personalizado",
+      "description": "Crea un nuevo preajuste personalizado basado en la cadena de efectos actual.",
+      "suggestedName": "{{name}} (copia)"
+    },
+    "toast": {
+      "saved": "Preajuste guardado",
+      "createdDescription": "\"{{name}}\" se ha creado.",
+      "updated": "Preajuste actualizado",
+      "deleted": "Preajuste eliminado",
+      "saveFailed": "Error al guardar",
+      "deleteFailed": "Error al eliminar",
+      "previewFailed": "Error en la vista previa",
+      "nameRequired": "Nombre obligatorio"
+    },
+    "chain": {
+      "loadPreset": "Cargar preajuste…",
+      "addEffect": "Añadir efecto…",
+      "clear": "Limpiar",
+      "enable": "Activar",
+      "disable": "Desactivar",
+      "remove": "Quitar"
+    },
+    "types": {
+      "chorus": {
+        "label": "Coro / Flanger",
+        "params": {
+          "rate_hz": "Velocidad del LFO (Hz)",
+          "depth": "Profundidad de modulación",
+          "feedback": "Cantidad de realimentación",
+          "centre_delay_ms": "Retardo central (ms)",
+          "mix": "Mezcla húmedo/seco"
+        }
+      },
+      "reverb": {
+        "label": "Reverberación",
+        "params": {
+          "room_size": "Tamaño de sala",
+          "damping": "Amortiguación de altas frecuencias",
+          "wet_level": "Nivel húmedo",
+          "dry_level": "Nivel seco",
+          "width": "Anchura estéreo"
+        }
+      },
+      "delay": {
+        "label": "Retardo",
+        "params": {
+          "delay_seconds": "Tiempo de retardo (segundos)",
+          "feedback": "Cantidad de realimentación",
+          "mix": "Mezcla húmedo/seco"
+        }
+      },
+      "compressor": {
+        "label": "Compresor",
+        "params": {
+          "threshold_db": "Umbral (dB)",
+          "ratio": "Relación de compresión",
+          "attack_ms": "Tiempo de ataque (ms)",
+          "release_ms": "Tiempo de liberación (ms)"
+        }
+      },
+      "gain": {
+        "label": "Ganancia",
+        "params": {
+          "gain_db": "Ganancia (dB)"
+        }
+      },
+      "highpass": {
+        "label": "Filtro paso alto",
+        "params": {
+          "cutoff_frequency_hz": "Frecuencia de corte (Hz)"
+        }
+      },
+      "lowpass": {
+        "label": "Filtro paso bajo",
+        "params": {
+          "cutoff_frequency_hz": "Frecuencia de corte (Hz)"
+        }
+      },
+      "pitch_shift": {
+        "label": "Cambio de tono",
+        "params": {
+          "semitones": "Semitonos a desplazar"
+        }
+      }
+    },
+    "builtinPresets": {
+      "Robotic": {
+        "name": "Robótica",
+        "description": "Voz robótica metálica (flanger con LFO lento y realimentación alta)"
+      },
+      "Radio": {
+        "name": "Radio",
+        "description": "Voz fina de radio AM con filtrado paso banda y compresión ligera"
+      },
+      "Echo Chamber": {
+        "name": "Cámara de eco",
+        "description": "Reverberación amplia con eco de cola"
+      },
+      "Deep Voice": {
+        "name": "Voz grave",
+        "description": "Tono más grave con calidez añadida"
+      }
+    }
+  },
+  "stories": {
+    "title": "Historias",
+    "newStory": "Nueva historia",
+    "loading": "Cargando historias…",
+    "searchPlaceholder": "Buscar historias…",
+    "empty": {
+      "title": "Aún no hay historias",
+      "hint": "Crea tu primera historia para empezar",
+      "noMatches": "Ninguna historia coincide con \"{{query}}\""
+    },
+    "row": {
+      "itemCount_one": "{{count}} elemento",
+      "itemCount_other": "{{count}} elementos",
+      "ariaLabel": "Historia {{name}}, {{count}} elementos, {{updated}}",
+      "actionsLabel": "Acciones para {{name}}"
+    },
+    "createDialog": {
+      "title": "Crear nueva historia",
+      "description": "Crea una nueva historia para organizar tus generaciones de voz en conversaciones.",
+      "action": "Crear",
+      "creating": "Creando…"
+    },
+    "editDialog": {
+      "title": "Editar historia",
+      "description": "Actualiza el nombre y la descripción de la historia.",
+      "saving": "Guardando…"
+    },
+    "deleteDialog": {
+      "title": "¿Estás seguro?",
+      "description": "Esto eliminará permanentemente la historia y todos sus elementos. Esta acción no se puede deshacer.",
+      "deleting": "Eliminando…"
+    },
+    "fields": {
+      "name": "Nombre",
+      "namePlaceholder": "Mi historia",
+      "descriptionLabel": "Descripción (opcional)",
+      "descriptionPlaceholder": "Una conversación entre…"
+    },
+    "toast": {
+      "nameRequired": "Nombre obligatorio",
+      "nameRequiredDescription": "Introduce un nombre para la historia",
+      "created": "Historia creada",
+      "createdDescription": "\"{{name}}\" se ha creado",
+      "createFailed": "Error al crear la historia",
+      "updateFailed": "Error al actualizar la historia",
+      "deleteFailed": "Error al eliminar la historia"
+    }
+  },
+  "storyContent": {
+    "selectStory": {
+      "title": "Selecciona una historia",
+      "hint": "Elige una historia de la lista para ver su contenido"
+    },
+    "loading": "Cargando historia…",
+    "notFound": {
+      "title": "Historia no encontrada",
+      "hint": "No se pudo cargar la historia seleccionada"
+    },
+    "generatingCount_one": "Generando {{count}} audio",
+    "generatingCount_other": "Generando {{count}} audios",
+    "add": "Añadir",
+    "searchPlaceholder": "Buscar por nombre o transcripción…",
+    "searchNoMatches": "No se encontraron generaciones coincidentes",
+    "searchNoAvailable": "No hay generaciones disponibles",
+    "exportAudio": "Exportar audio",
+    "exportDropdownLabel": "Exportar historia como",
+    "exportFormats": {
+      "wav": "Audio (WAV)",
+      "mp3": "Audio (MP3)",
+      "m4b": "Audiolibro (M4B, capítulos)"
+    },
+    "empty": {
+      "title": "No hay elementos en esta historia",
+      "hint": "Genera voz con el cuadro de abajo para añadir elementos"
+    },
+    "itemActions": {
+      "playFromHere": "Reproducir desde aquí",
+      "regenerate": "Regenerar",
+      "removeFromStory": "Quitar de la historia"
+    },
+    "importAudio": "Importar audio…",
+    "importing": "Importando…",
+    "dropToImport": "Suelta el audio para importar",
+    "toast": {
+      "removeFailed": "Error al quitar el elemento",
+      "reorderFailed": "Error al reordenar los elementos",
+      "exportFailed": "Error al exportar el audio",
+      "addFailed": "Error al añadir la generación",
+      "regenerateFailed": "Error al regenerar",
+      "importFailed": "Error al importar el audio"
+    }
+  },
+  "history": {
+    "empty": "Aún no hay generaciones de voz…",
+    "actions": {
+      "menu": "Acciones",
+      "play": "Reproducir",
+      "exportAudio": "Exportar audio",
+      "exportAudioMp3": "Exportar audio (MP3)",
+      "exportPackage": "Exportar paquete",
+      "applyEffects": "Aplicar efectos",
+      "regenerate": "Regenerar"
+    },
+    "deleteDialog": {
+      "title": "Eliminar generación",
+      "body": "¿Seguro que quieres eliminar esta generación de \"{{name}}\"? Esta acción no se puede deshacer.",
+      "deleting": "Eliminando…"
+    },
+    "clearFailedDialog": {
+      "title": "Borrar generaciones fallidas",
+      "body_one": "Esto eliminará permanentemente {{count}} generación fallida de tu historial. No se puede deshacer.",
+      "body_other": "Esto eliminará permanentemente {{count}} generaciones fallidas de tu historial. No se puede deshacer.",
+      "clearing": "Borrando…",
+      "clearAll": "Borrar todo"
+    },
+    "importDialog": {
+      "title": "Importar generación",
+      "body": "Importa la generación de \"{{name}}\". Se añadirá a tu historial.",
+      "importing": "Importando…",
+      "action": "Importar"
+    },
+    "effectsDialog": {
+      "title": "Aplicar efectos",
+      "body": "Configura los efectos de posprocesado que se aplicarán a esta generación. Se creará una nueva versión.",
+      "sourceLabel": "Origen",
+      "sourcePlaceholder": "Selecciona la versión de origen",
+      "apply": "Aplicar",
+      "applying": "Aplicando…"
+    },
+    "renderedIn": "rendered in {{time}}",
+    "rtfFaster": "Real-time factor {{rtf}}: {{render}} to render {{audio}} of audio, faster than real time. Includes loading the model when it had to load.",
+    "rtfSlower": "Real-time factor {{rtf}}: {{render}} to render {{audio}} of audio, slower than real time. Includes loading the model when it had to load."
+  },
+  "generation": {
+    "modelPicker": {
+      "vramHint": "Necesita unos 6 GB de memoria de GPU; esta GPU tiene {{gb}} GB",
+      "experimental": "{{name}} (experimental)"
+    },
+    "placeholder": {
+      "storyWithEffects": "Genera voz para \"{{name}}\"… (escribe / para efectos)",
+      "story": "Genera voz para \"{{name}}\"…",
+      "profile": "Genera voz con {{name}}…",
+      "effectsHint": "Escribe / para efectos como [laugh], [sigh]…",
+      "selectVoice": "Selecciona un perfil de voz arriba…"
+    },
+    "button": {
+      "generate": "Generar voz",
+      "generating": "Generando…",
+      "selectFirst": "Selecciona primero un perfil de voz",
+      "unsupportedProfile": "Este perfil de voz no se puede usar con el modelo seleccionado",
+      "addToQueue_one": "Add to queue ({{count}} in progress)",
+      "addToQueue_other": "Add to queue ({{count}} in progress)"
+    },
+    "instruct": {
+      "show": "Mostrar instrucciones de interpretación",
+      "hide": "Ocultar instrucciones de interpretación",
+      "tooltip": "Instrucciones de interpretación (tono, emoción, ritmo)",
+      "placeholder": "Instrucciones de interpretación — p. ej. Habla despacio y con calidez, Con autoridad y claridad…"
+    },
+    "voiceSelector": {
+      "placeholder": "Selecciona una voz…"
+    },
+    "effects": {
+      "none": "Sin efectos",
+      "profileDefault": "Predeterminado del perfil"
+    },
+    "compose": {
+      "tooltip": "Redactar",
+      "ariaLabel": "Redactar una frase en personaje",
+      "failedTitle": "Error al redactar",
+      "failedDescription": "No se pudo generar texto a partir de esta personalidad."
+    },
+    "persona": {
+      "tooltipActive": "Hablando en personaje",
+      "tooltipInactive": "Hablar en personaje",
+      "ariaLabelActive": "Hablando en personaje",
+      "ariaLabelInactive": "Hablar en personaje"
+    },
+    "capabilities": {
+      "instructUnsupported": "{{engine}} doesn't follow delivery instructions, so they're turned off for this model.",
+      "cloningUnsupported": "{{engine}} can't use cloned voices. Pick one of its voices, or switch to a model that clones.",
+      "designUnsupported": "{{engine}} can't use designed voices. Switch to Qwen VoiceDesign to use this voice.",
+      "presetOtherEngine": "{{name}} is a built-in {{engine}} voice and only works with that model.",
+      "tagsReadAloud_one": "{{engine}} would read {{tags}} aloud instead of performing it.",
+      "tagsReadAloud_other": "{{engine}} would read {{tags}} aloud instead of performing them.",
+      "link": {
+        "instruct": "Models that follow instructions",
+        "tags": "Models that perform tags",
+        "cloning": "Models that clone voices",
+        "presets": "Models with built-in voices",
+        "design": "Models that design voices"
+      }
+    },
+    "tags": {
+      "label": "Insert a sound or style tag",
+      "hint": "Tags {{engine}} performs. Click one to insert it.",
+      "noneSupported": "{{engine}} doesn't perform tags. Any tag you type is read aloud as words.",
+      "readAloud": "would be read aloud"
+    },
+    "presetPicker": {
+      "label": "{{engine}} voice",
+      "placeholder": "Pick a {{engine}} voice",
+      "yourVoices": "Your voices",
+      "builtIn": "Add a built-in {{engine}} voice",
+      "added": "Added {{name}} to your voices",
+      "addFailed": "Couldn't add the voice",
+      "gender": {
+        "male": "male",
+        "female": "female"
+      }
+    },
+    "queue": {
+      "title": "Queue",
+      "summaryRunning_one": "{{count}} generating",
+      "summaryRunning_other": "{{count}} generating",
+      "summaryQueued_one": "{{count}} queued",
+      "summaryQueued_other": "{{count}} queued",
+      "summaryDone_one": "{{count}} done",
+      "summaryDone_other": "{{count}} done",
+      "clearFinished": "Clear finished",
+      "cancel": "Cancel",
+      "cancelFailed": "Couldn't cancel",
+      "loadingModel": "Loading model",
+      "generating": "Generating",
+      "failed": "Failed",
+      "done": "Done",
+      "cancelled": "Cancelled"
+    }
+  },
+  "main": {
+    "importVoice": "Importar voz",
+    "createVoice": "Crear voz",
+    "import": {
+      "invalidTitle": "Tipo de archivo no válido",
+      "invalidDescription": "Selecciona un archivo .voicebox.zip válido",
+      "successTitle": "Perfil importado",
+      "successDescription": "Perfil de voz importado correctamente",
+      "failedTitle": "Error al importar el perfil",
+      "dialogTitle": "Importar perfil",
+      "dialogDescription": "Importa el perfil de \"{{name}}\". Se creará un nuevo perfil con todas las muestras.",
+      "importing": "Importando…",
+      "action": "Importar"
+    }
+  },
+  "settings": {
+    "tabs": {
+      "general": "General",
+      "generation": "Generación",
+      "captures": "Capturas",
+      "mcp": "MCP",
+      "gpu": "GPU",
+      "logs": "Registros",
+      "changelog": "Cambios",
+      "about": "Acerca de"
+    },
+    "language": {
+      "label": "Idioma",
+      "description": "Elige el idioma de la interfaz de Voicebox."
+    },
+    "theme": {
+      "label": "Tema",
+      "description": "Adáptalo a tu sistema o elige una apariencia fija clara u oscura.",
+      "options": {
+        "system": "Sistema",
+        "light": "Claro",
+        "dark": "Oscuro"
+      }
+    },
+    "general": {
+      "docs": {
+        "title": "Leer la documentación"
+      },
+      "discord": {
+        "title": "Únete al Discord",
+        "subtitle": "Consigue ayuda y comparte voces"
+      },
+      "serverUrl": {
+        "title": "URL del servidor",
+        "description": "La dirección de tu servidor backend de Voicebox.",
+        "invalidUrl": "Introduce una URL válida",
+        "updatedTitle": "URL del servidor actualizada",
+        "updatedDescription": "Conectado a {{url}}"
+      },
+      "keepServerRunning": {
+        "title": "Mantener el servidor en marcha al cerrar la app",
+        "description": "El servidor seguirá ejecutándose en segundo plano después de cerrar la app.",
+        "failedTitle": "Error al actualizar el ajuste",
+        "failedDescription": "No se pudo sincronizar el ajuste con el backend.",
+        "updatedTitle": "Ajuste actualizado",
+        "runningDescription": "El servidor seguirá en marcha al cerrar la app",
+        "stoppedDescription": "El servidor se detendrá al cerrar la app"
+      },
+      "networkAccess": {
+        "title": "Permitir acceso de red",
+        "description": "Hace que el servidor sea accesible desde otros dispositivos de tu red. Reinicia la app después de cambiarlo.",
+        "updatedTitle": "Ajuste actualizado",
+        "enabled": "Acceso de red habilitado. Reinicia la app para aplicarlo.",
+        "disabled": "Acceso de red deshabilitado. Reinicia la app para aplicarlo."
+      },
+      "connection": {
+        "connecting": "Conectando",
+        "offline": "Sin conexión",
+        "online": "En línea"
+      },
+      "updates": {
+        "title": "Actualizaciones de la app",
+        "devSuffix": " (dev)",
+        "devMode": {
+          "title": "Modo de desarrollo",
+          "description": "Las actualizaciones automáticas están deshabilitadas en el modo de desarrollo."
+        },
+        "check": {
+          "title": "Buscar actualizaciones",
+          "available": "Versión {{version}} disponible",
+          "checking": "Comprobando…",
+          "upToDate": "Estás al día",
+          "button": "Comprobar"
+        },
+        "error": "Error de actualización",
+        "download": {
+          "title": "Actualizar a {{version}}",
+          "description": "Descarga e instala la última versión.",
+          "button": "Descargar"
+        },
+        "downloading": "Descargando actualización…",
+        "ready": {
+          "title": "Actualización lista para instalar",
+          "description": "Se ha descargado la versión {{version}}. Reinicia para completar.",
+          "button": "Reiniciar ahora"
+        }
+      },
+      "api": {
+        "title": "Acceso a la API",
+        "description": "Integra Voicebox en tu flujo de trabajo mediante la API REST en <code>{{url}}</code>",
+        "viewReference": "Ver la referencia completa de la API",
+        "endpoints": {
+          "generate": "Generar voz",
+          "health": "Estado del servidor",
+          "profiles": "Listar voces",
+          "history": "Generaciones anteriores"
+        }
+      },
+      "runSetup": {
+        "title": "Configuración inicial",
+        "description": "Comprueba este equipo, elige una voz inicial y vuelve a escucharla.",
+        "action": "Volver a ejecutar la configuración"
+      },
+      "showLabels": {
+        "title": "Mostrar etiquetas",
+        "description": "Ensancha la barra lateral para mostrar el nombre de cada página."
+      }
+    },
+    "generation": {
+      "title": "Generación",
+      "description": "Controles para la generación de texto largo. Estos ajustes se aplican a todos los motores.",
+      "chunkLimit": {
+        "title": "Límite de fragmentación automática",
+        "description": "El texto largo se divide en fragmentos en los límites de las frases. Valores más bajos pueden mejorar la calidad en salidas largas.",
+        "value": "{{chars}} caracteres"
+      },
+      "crossfade": {
+        "title": "Fundido cruzado entre fragmentos",
+        "description": "Mezcla el audio entre fragmentos para suavizar las transiciones. Pon 0 para un corte seco.",
+        "cut": "Corte",
+        "ms": "{{ms}} ms"
+      },
+      "normalize": {
+        "title": "Normalizar audio",
+        "description": "Ajusta el volumen de salida a un nivel uniforme entre generaciones."
+      },
+      "autoplay": {
+        "title": "Reproducción automática al generar",
+        "description": "Reproduce automáticamente el audio cuando se completa una generación."
+      },
+      "folder": {
+        "title": "Carpeta de generaciones",
+        "description": "Dónde se guardan en disco los archivos de audio generados.",
+        "open": "Abrir"
+      },
+      "sidebar": {
+        "aboutTitle": "Acerca de la generación de voz",
+        "aboutBody": "Clona una voz a partir de una muestra corta y luego genera voz con cualquier voz en cualquier idioma. Lleva TTS a agentes de IA, videojuegos, pódcasts o narración de formato largo.",
+        "differencesTitle": "Qué la diferencia",
+        "clone": {
+          "title": "Clona cualquier voz en segundos.",
+          "body": "Bastan unos segundos de audio de referencia. Compatible con varias muestras para mayor calidad cuando lo necesites."
+        },
+        "engines": {
+          "title": "Siete motores, 23 idiomas.",
+          "body": "Elige el equilibrio que encaje: calidad, velocidad o cobertura multilingüe."
+        },
+        "agentReady": {
+          "title": "Listo para agentes.",
+          "body": "API REST con control por perfil: dale a cualquier IA una voz que hayas clonado."
+        }
+      }
+    },
+    "captures": {
+      "dictation": {
+        "title": "Dictado",
+        "description": "Captura desde cualquier parte de tu equipo con un atajo global.",
+        "globalShortcut": {
+          "title": "Atajo global",
+          "description": "Mantén pulsado el atajo para grabar desde cualquier parte de tu equipo. Suelta para transcribir."
+        },
+        "pushToTalk": {
+          "title": "Atajo de pulsar para hablar",
+          "description": "Mantén estas teclas pulsadas en cualquier parte de tu sistema para grabar. Suelta para detener y transcribir.",
+          "change": "Cambiar"
+        },
+        "toggle": {
+          "title": "Atajo de alternancia",
+          "description": "Pulsa una vez para iniciar una grabación manos libres. Pulsa de nuevo para detener. Normalmente, pulsar para hablar más Espacio.",
+          "change": "Cambiar"
+        },
+        "chordPicker": {
+          "pttTitle": "Definir el atajo de pulsar para hablar",
+          "pttDescription": "Mantén pulsadas las teclas que quieras usar, luego suéltalas y haz clic en Guardar. La insignia del modificador derecho muestra si una tecla es la variante izquierda o derecha.",
+          "toggleTitle": "Definir el atajo de alternancia",
+          "toggleDescription": "Mantén pulsadas las teclas que quieras usar, luego suéltalas y haz clic en Guardar. Elige algo distinto de tu combinación de pulsar para hablar."
+        },
+        "preview": {
+          "title": "Vista previa",
+          "description": "Lo que aparece en pantalla mientras mantienes pulsado el atajo."
+        },
+        "copyToClipboard": {
+          "title": "Copiar la transcripción al portapapeles",
+          "description": "La transcripción ya limpia llega a tu portapapeles cuando termina la captura."
+        },
+        "autoPaste": {
+          "title": "Pegar automáticamente en el campo de texto activo",
+          "description": "Si hay un campo de texto activo en otra app, pega directamente en él. Voicebox guarda y restaura lo que hubiera en tu portapapeles."
+        },
+        "microphone": {
+          "title": "Micrófono de entrada",
+          "description": "Elige qué micrófono usar en el dictado y en las capturas, y prueba su nivel de entrada.",
+          "systemDefault": "Predeterminado del sistema",
+          "unavailable": "Microphone access isn't available here. Use the desktop app, or open Voicebox over HTTPS or localhost.",
+          "unnamedDevice": "Micrófono",
+          "refresh": "Actualizar",
+          "test": "Probar micrófono",
+          "stopTest": "Detener prueba",
+          "listening": "Escuchando… habla para probar el nivel de entrada."
+        }
+      },
+      "transcription": {
+        "title": "Transcripción",
+        "description": "Elige qué modelo de voz a texto se ejecuta en tus capturas.",
+        "model": {
+          "title": "Modelo de transcripción",
+          "description": "Whisper viene incluido con Voicebox y se ejecuta enteramente en tu equipo.",
+          "base": "Whisper Base · 74M · {{tail}}",
+          "small": "Whisper Small · 244M · {{tail}}",
+          "medium": "Whisper Medium · 769M · {{tail}}",
+          "large": "Whisper Large · 1.5B · {{tail}}",
+          "turbo": "Whisper Turbo · Pruned Large v3 · {{tail}}",
+          "parakeet": "Parakeet v3 · 0.6B · {{tail}}",
+          "tail": {
+            "fast": "Rápido",
+            "balanced": "Equilibrado",
+            "higher": "Mayor precisión",
+            "best": "Mejor precisión",
+            "nearBest": "Casi la mejor, rápido",
+            "european": "Rápido, 25 idiomas europeos",
+            "notThisLanguage": "No disponible para este idioma"
+          }
+        },
+        "language": {
+          "title": "Idioma",
+          "description": "La detección automática funciona para la mayoría de las capturas. Fíjalo si siempre hablas el mismo idioma.",
+          "auto": "Detección automática",
+          "whisperOnly": "{{language}} · solo Whisper"
+        },
+        "archive": {
+          "title": "Archivar audio",
+          "description": "Conserva la grabación original junto a cada transcripción."
+        }
+      },
+      "refinement": {
+        "title": "Refinamiento",
+        "description": "Opcionalmente, ejecuta un LLM local sobre las transcripciones para limpiar muletillas, puntuación y autocorrecciones.",
+        "auto": {
+          "title": "Refinar transcripciones automáticamente",
+          "description": "Se ejecuta después de cada captura. Aún puedes alternar entre en bruto y refinada en la pestaña Capturas."
+        },
+        "model": {
+          "title": "Modelo de refinamiento",
+          "description": "Los modelos más grandes son más lentos, pero manejan mejor las autocorrecciones sutiles y el vocabulario técnico.",
+          "size06": "Qwen3 · 0.6B · 400 MB · {{tail}}",
+          "size17": "Qwen3 · 1.7B · 1.1 GB · {{tail}}",
+          "size40": "Qwen3 · 4B · 2.5 GB · {{tail}}",
+          "tail": {
+            "veryFast": "Muy rápido",
+            "fast": "Rápido",
+            "fullQuality": "Calidad completa"
+          }
+        },
+        "smartCleanup": {
+          "title": "Limpieza inteligente",
+          "description": "Elimina muletillas (em, eh, o sea), restaura la puntuación y corrige las mayúsculas sin reformular."
+        },
+        "selfCorrection": {
+          "title": "Eliminar autocorrecciones",
+          "description": "Cuando cambias de idea a mitad de frase (\"en realidad, no...\", \"espera, quería decir...\"), descarta la parte retractada y conserva la intención final."
+        },
+        "preserveTechnical": {
+          "title": "Conservar términos técnicos",
+          "description": "Mantén los identificadores de código, nombres de comandos y siglas exactamente como se dicen. Actívalo cuando dictes en un prompt de código."
+        }
+      },
+      "playback": {
+        "title": "Reproducción",
+        "description": "Voz predeterminada para la acción \"Reproducir como\" en la pestaña Capturas.",
+        "defaultVoice": {
+          "title": "Voz predeterminada",
+          "description": "Se usa cuando haces clic en Reproducir como sin elegir antes una voz. Puedes cambiarla en cada captura.",
+          "noClonedVoices": "Aún no hay voces clonadas",
+          "noneSelected": "Ninguna seleccionada",
+          "clonedVoices": "Voces clonadas"
+        }
+      },
+      "storage": {
+        "title": "Almacenamiento",
+        "description": "Las capturas se guardan como archivos emparejados de audio y transcripción en tu directorio de datos de Voicebox.",
+        "retention": {
+          "title": "Retención",
+          "description": "Cuánto tiempo conservar las capturas. Se aplica tanto al audio como a las transcripciones.",
+          "forever": "Conservar siempre",
+          "d90": "90 días",
+          "d30": "30 días",
+          "d7": "7 días"
+        },
+        "folder": {
+          "title": "Carpeta de capturas",
+          "description": "Dónde se almacenan en disco el audio y las transcripciones de las capturas.",
+          "open": "Abrir"
+        }
+      },
+      "sidebar": {
+        "aboutTitle": "Acerca de Capturas",
+        "aboutBody": "Mantén pulsado un atajo en cualquier parte de tu equipo, habla, y Voicebox convierte tu voz en texto. Reprodúcelo con cualquier voz clonada, pégalo en cualquier app o canalízalo a tu agente de programación.",
+        "differencesTitle": "Qué lo diferencia",
+        "local": {
+          "title": "Totalmente local.",
+          "body": "Whisper y el LLM de refinamiento se ejecutan en tu hardware. Sin nube, sin cuentas; tu voz nunca sale del equipo."
+        },
+        "playAs": {
+          "title": "Reproduce con cualquier voz.",
+          "body": "Las transcripciones se pueden leer con cualquier perfil que hayas clonado."
+        },
+        "crossPlatform": {
+          "title": "Multiplataforma.",
+          "body": "El mismo atajo, el mismo flujo en macOS, Windows y Linux."
+        },
+        "windowsCaveat": {
+          "title": "Aviso en Windows",
+          "body": "El atajo no se activará mientras Voicebox o cualquier app ejecutada como administrador esté en primer plano. Estamos en ello."
+        }
+      }
+    },
+    "mcp": {
+      "install": {
+        "title": "Instalar en tu agente",
+        "description": "Voicebox expone un servidor MCP local siempre que la app está abierta. Pega uno de estos fragmentos en la configuración MCP de tu agente.",
+        "http": {
+          "title": "HTTP (recomendado)",
+          "description": "Para clientes que hablan MCP por HTTP: Claude Code, Cursor, Windsurf, VS Code."
+        },
+        "claudeCode": {
+          "title": "Comando de una línea para Claude Code",
+          "description": "Se registra mediante la CLI de Claude Code."
+        },
+        "stdio": {
+          "title": "Stdio (alternativa)",
+          "description": "Para clientes que solo generan procesos stdio. El binario adaptador viene con la app."
+        },
+        "copy": "Copiar",
+        "copied": "Copiado"
+      },
+      "defaultVoice": {
+        "title": "Voz predeterminada",
+        "description": "Se usa cuando un agente llama a voicebox_speak sin un perfil específico y no tiene una vinculación por cliente.",
+        "label": "Voz de reproducción predeterminada",
+        "labelHint": "Compartida con el desplegable 'Reproducir como voz' de la pestaña Capturas: una voz predeterminada para la reproducción pasiva.",
+        "none": "(ninguna)"
+      },
+      "bindings": {
+        "title": "Voz por agente",
+        "description": "Vincula agentes concretos a voces concretas para saber quién habla sin mirar. El agente se identifica mediante la cabecera X-Voicebox-Client-Id (o la variable de entorno VOICEBOX_CLIENT_ID para stdio).",
+        "empty": "Aún no hay vinculaciones. Añade una abajo y luego configura tu cliente MCP para que envíe el <code>X-Voicebox-Client-Id</code> correspondiente.",
+        "lastSeen": "visto por última vez {{when}}",
+        "lastSeenTitle": "Visto por última vez {{when}}",
+        "neverConnected": "nunca conectado",
+        "defaultOption": "(predeterminado)",
+        "removeAria": "Quitar vinculación de {{client}}",
+        "add": {
+          "title": "Añadir una vinculación",
+          "clientIdPlaceholder": "id de cliente (p. ej. claude-code)",
+          "labelPlaceholder": "etiqueta (opcional)",
+          "action": "Añadir vinculación"
+        }
+      },
+      "sidebar": {
+        "aboutTitle": "Acerca de MCP",
+        "aboutBody": "El Model Context Protocol permite que tu agente de programación con IA —Claude Code, Cursor, Windsurf— llame a las herramientas de Voicebox. Habla con una voz clonada, transcribe audio, explora capturas.",
+        "toolsTitle": "Herramientas disponibles",
+        "tools": {
+          "speak": "Pronuncia texto con un perfil de voz.",
+          "transcribe": "Whisper STT sobre un clip.",
+          "listCaptures": "Dictados / grabaciones recientes.",
+          "listProfiles": "Perfiles de voz disponibles."
+        },
+        "postSpeak": "También expuesto como <code>POST /speak</code> para scripts de shell, ACP, A2A."
+      }
+    },
+    "gpu": {
+      "cpuOnly": "Solo CPU",
+      "vramUsed": "{{mb}} MB de VRAM",
+      "noAcceleration": "No se detectó aceleración por GPU",
+      "active": "Activa",
+      "selfTest": {
+        "passed": "Autoprueba superada",
+        "failed": "Autoprueba fallida, usando la CPU",
+        "pending": "Ejecutando autoprueba…",
+        "skipped": "Autoprueba omitida"
+      },
+      "cuda": {
+        "title": "Backend CUDA",
+        "description": "Aceleración por GPU NVIDIA mediante un backend CUDA descargable.",
+        "downloading": "Descargando el backend CUDA…",
+        "downloadingShort": "Descargando…",
+        "updating": "Actualizando…",
+        "activeTitle": "Backend CUDA activo"
+      },
+      "restart": {
+        "ready": "Servidor reiniciado correctamente",
+        "waiting": "Reiniciando el servidor…",
+        "stopping": "Deteniendo el servidor…"
+      },
+      "download": {
+        "title": "Descargar el backend CUDA",
+        "description": "Descarga de ~2.4 GB. Requiere una GPU NVIDIA compatible con CUDA.",
+        "button": "Descargar"
+      },
+      "switchToCuda": {
+        "title": "Cambiar al backend CUDA",
+        "description": "El backend CUDA está descargado y listo. Reinicia para habilitarlo.",
+        "button": "Reiniciar"
+      },
+      "switchToCpu": {
+        "title": "Cambiar al backend de CPU",
+        "description": "Deshabilita la aceleración por GPU. Puedes volver a descargar el backend de GPU más tarde.",
+        "button": "Cambiar"
+      },
+      "remove": {
+        "title": "Quitar el backend CUDA",
+        "description": "Elimina el binario CUDA descargado para liberar espacio en disco.",
+        "button": "Quitar"
+      },
+      "errors": {
+        "downloadFailed": "Error de descarga",
+        "downloadStart": "Error al iniciar la descarga",
+        "restartFailed": "Error al reiniciar",
+        "switchCpu": "Error al cambiar a CPU",
+        "deleteCuda": "Error al eliminar el backend CUDA",
+        "deleteRocm": "Error al eliminar el backend ROCm"
+      },
+      "footer": "Voicebox detecta y usa automáticamente la mejor GPU disponible en tu sistema. En Macs con Apple Silicon, el backend MLX se ejecuta de forma nativa en el Neural Engine y la GPU mediante Metal Performance Shaders (MPS), sin configuración adicional. En Windows y Linux, puedes descargar backends opcionales CUDA (NVIDIA) o ROCm (AMD) para inferencia acelerada por hardware. Intel XPU y DirectML también son compatibles cuando están disponibles a través de PyTorch. Cuando no se detecta ninguna GPU, Voicebox recurre a la CPU: todos los motores siguen funcionando, solo que más despacio.",
+      "activeBackend": {
+        "description": "La aceleración por GPU está habilitada actualmente."
+      },
+      "rocm": {
+        "title": "Backend AMD ROCm",
+        "activeTitle": "Backend ROCm activo",
+        "description": "Aceleración por GPU AMD mediante un backend ROCm descargable.",
+        "downloading": "Descargando el backend ROCm…",
+        "downloadingShort": "Descargando…",
+        "updating": "Actualizando…"
+      },
+      "downloadRocm": {
+        "title": "Descargar el backend AMD ROCm",
+        "description": "Descarga de ~2-3 GB. Requiere una GPU AMD Radeon compatible con ROCm.",
+        "button": "Descargar"
+      },
+      "switchToRocm": {
+        "title": "Cambiar al backend ROCm",
+        "description": "El backend ROCm está descargado y listo. Reinicia para habilitarlo.",
+        "button": "Reiniciar"
+      },
+      "removeRocm": {
+        "title": "Quitar el backend ROCm",
+        "description": "Elimina el binario ROCm descargado para liberar espacio en disco.",
+        "button": "Quitar"
+      }
+    },
+    "logs": {
+      "title": "Registros del servidor",
+      "lineCount_one": "{{count}} línea",
+      "lineCount_other": "{{count}} líneas",
+      "scrollToBottom": "Desplazar al final",
+      "clear": "Limpiar",
+      "empty": "Aún no hay salida de registro.",
+      "devHint": "Los registros del servidor solo se capturan cuando la app gestiona el proceso del servidor (compilaciones de producción)."
+    },
+    "changelog": {
+      "devBadge": "dev",
+      "showLess": "Mostrar menos",
+      "showMore": "Mostrar más"
+    },
+    "about": {
+      "tagline": "El estudio de síntesis de voz de código abierto. Clona voces, genera voz, aplica efectos y crea apps con voz, todo ejecutándose localmente en tu equipo.",
+      "createdBy": "Creado por",
+      "licenseNotice": "Source code: MIT. Installers and server binaries bundle GPL-3.0 components and are distributed under GPL-3.0.",
+      "legal": {
+        "open": "Licenses and source offer",
+        "title": "Licenses and source offer",
+        "description": "Voicebox's source is MIT. The distributed binaries bundle GPL-3.0 components and are distributed under GPL-3.0.",
+        "sourceOffer": "Source offer",
+        "gpl": "GPL-3.0",
+        "thirdParty": "Third-party notices"
+      },
+      "buyCoffee": "Invítame a un café",
+      "license": "Con licencia <link>MIT</link>"
+    },
+    "search": {
+      "placeholder": "Buscar ajustes",
+      "label": "Buscar ajustes",
+      "clear": "Borrar búsqueda",
+      "noMatches": "Ningún ajuste de esta página coincide con «{{query}}».",
+      "otherSections": "Prueba otra sección"
+    }
+  },
+  "models": {
+    "title": "Modelos",
+    "subtitle": "Descarga y gestiona modelos de IA para la generación de voz y la transcripción",
+    "defaultName": "Modelo",
+    "unknownSize": "Tamaño desconocido",
+    "sections": {
+      "voiceGeneration": "Generación de voz",
+      "transcription": "Transcripción",
+      "languageModels": "Modelos de lenguaje"
+    },
+    "status": {
+      "loaded": "Cargado"
+    },
+    "storage": {
+      "location": "Ubicación de almacenamiento",
+      "open": "Abrir",
+      "change": "Cambiar",
+      "migrating": "Migrando…",
+      "reset": "Restablecer",
+      "pickerTitle": "Elegir la carpeta de almacenamiento de modelos"
+    },
+    "progress": {
+      "connecting": "Conectando…",
+      "connectingHf": "Conectando con HuggingFace…"
+    },
+    "problems": {
+      "title": "Problemas",
+      "clearAll": "Borrar todo",
+      "noDetails": "No hay detalles del error disponibles. Prueba a descargar de nuevo.",
+      "startedAt": "iniciado a las {{time}}"
+    },
+    "detail": {
+      "loadingInfo": "Cargando información del modelo…",
+      "byAuthor": "por {{author}}",
+      "downloads": "Descargas",
+      "likes": "Me gusta",
+      "license": "Licencia",
+      "languagesCount": "{{count}} idiomas admitidos",
+      "languagesList": "Idiomas: {{list}}",
+      "onDisk": "{{size}} en disco",
+      "zonos3Description": "ZONOS3-Mini de Zyphra (experimental). Clonación de voz zero-shot a partir de un clip de referencia en 22 de los idiomas de Voicebox (el modelo cubre 43), salida a 44,1 kHz, sin fonemizador. Funciona con la versión para transformers: sin streaming ni control de emociones. Pesos Apache 2.0, código MIT.",
+      "parakeetDescription": "NVIDIA Parakeet TDT 0.6B v3. Transcripción rápida y precisa con marcas de tiempo por palabra en 25 idiomas europeos (del búlgaro al ucraniano); para cualquier otro idioma, usa Whisper. Funciona con MLX en Apple Silicon y en la CPU en los demás equipos. Pesos de NVIDIA bajo CC-BY-4.0."
+    },
+    "actions": {
+      "download": "Descargar",
+      "retry": "Reintentar descarga",
+      "unload": "Liberar",
+      "unloading": "Liberando…",
+      "unloadFirst": "Libera el modelo de la memoria antes de eliminarlo",
+      "deleteModel": "Eliminar modelo"
+    },
+    "deleteDialog": {
+      "title": "Eliminar modelo",
+      "body": "¿Seguro que quieres eliminar <strong>{{name}}</strong>?",
+      "sizeNote": "Esto liberará {{size}} de espacio en disco. Habrá que volver a descargar el modelo si quieres usarlo de nuevo.",
+      "deleting": "Eliminando…"
+    },
+    "migrateDialog": {
+      "title": "¿Mover los modelos a la nueva ubicación?",
+      "description": "El servidor se apagará mientras se mueven los modelos a la nueva carpeta. Se reiniciará automáticamente cuando la migración termine.",
+      "action": "Mover modelos",
+      "preparing": "Preparando…",
+      "restartingServer": "Reiniciando el servidor…"
+    },
+    "migrate": {
+      "title": "Moviendo modelos",
+      "offline": "El servidor está sin conexión mientras se mueven los modelos."
+    },
+    "toast": {
+      "downloadFailed": "Error de descarga",
+      "cancelFailed": "Error al cancelar",
+      "cancelFailedDescription": "No se pudo cancelar la tarea de descarga.",
+      "deleted": "Modelo eliminado",
+      "deletedDescription": "{{name}} se ha eliminado correctamente.",
+      "deleteFailed": "Error al eliminar",
+      "unloaded": "Modelo liberado",
+      "unloadedDescription": "{{name}} se ha liberado de la memoria.",
+      "unloadFailed": "Error al liberar",
+      "openFolderFailed": "Error al abrir la carpeta del modelo",
+      "pickerFailed": "Error al abrir el selector de carpetas",
+      "resetToDefault": "Restablecido a la ubicación predeterminada. Reiniciando el servidor…",
+      "noModelsToMigrate": "No hay modelos que migrar",
+      "noModelsToMigrateDescription": "Descarga al menos un modelo antes de cambiar la ubicación de almacenamiento.",
+      "migrated": "Modelos movidos correctamente",
+      "migrationFailed": "Error de migración",
+      "migrationFailedGeneric": "Error al migrar los modelos",
+      "migrationConnectionLost": "Se perdió la conexión durante la migración"
+    },
+    "capabilityFilter": {
+      "instruct": "Showing voice models that follow delivery instructions.",
+      "tags": "Showing voice models that perform tags like [laugh].",
+      "cloning": "Showing voice models that clone a voice from a sample.",
+      "presets": "Showing voice models with built-in voices.",
+      "design": "Showing voice models that design a voice from a description.",
+      "showAll": "Show all models"
+    }
+  },
+  "microphonePermission": {
+    "title": "El acceso al micrófono está bloqueado",
+    "blockedError": "El acceso al micrófono está bloqueado.",
+    "body": {
+      "windows": "Voicebox no puede usar tu micrófono porque se denegó el acceso. Si Windows lo está bloqueando, elige Abrir configuración de privacidad, activa Acceso al micrófono y Permitir que las aplicaciones de escritorio accedan al micrófono, y luego elige Reintentar.",
+      "macos": "Voicebox no puede usar tu micrófono porque se denegó el acceso. Elige Abrir configuración de privacidad y activa Voicebox en Privacidad y seguridad → Micrófono. macOS aplica el cambio después de cerrar y volver a abrir Voicebox.",
+      "linux": "Voicebox no puede usar tu micrófono porque se denegó el acceso. Comprueba que haya un micrófono conectado y que la configuración de sonido o privacidad de tu escritorio permita que Voicebox lo use, y luego elige Reintentar.",
+      "browser": "Tu navegador bloqueó el acceso al micrófono para esta página. Haz clic en el icono de configuración del sitio junto a la barra de direcciones, permite el micrófono y luego elige Reintentar."
+    },
+    "stillBlocked": {
+      "default": "El acceso al micrófono sigue bloqueado. Revisa la configuración indicada arriba y vuelve a intentarlo.",
+      "macos": "El acceso al micrófono sigue bloqueado. Si acabas de activarlo, cierra y vuelve a abrir Voicebox."
+    },
+    "retry": "Reintentar",
+    "retrying": "Intentando…",
+    "openSettings": "Abrir configuración de privacidad"
+  },
+  "setup": {
+    "title": "Configurar Voicebox",
+    "subtitle": "Unos pasos rápidos hasta tu primera voz. Puedes omitir cualquiera.",
+    "stepOf": "Paso {{current}} de {{total}}",
+    "steps": {
+      "check": "Comprobación",
+      "starter": "Voz inicial",
+      "privacy": "Privacidad",
+      "try": "Pruébala"
+    },
+    "actions": {
+      "skip": "Omitir configuración",
+      "back": "Atrás",
+      "continue": "Continuar",
+      "finish": "Abrir Voicebox",
+      "recheck": "Volver a comprobar",
+      "download": "Descargar {{size}}",
+      "useVoice": "Usar esta voz",
+      "cancel": "Cancelar",
+      "retry": "Reintentar",
+      "changeFolder": "Cambiar carpeta",
+      "openLogs": "Abrir registros"
+    },
+    "check": {
+      "title": "Comprobando este equipo",
+      "description": "Voicebox analiza tu hardware para elegir un motor de voz que funcione bien aquí.",
+      "running": "Comprobando…",
+      "failed": "No se pudo realizar la comprobación: {{error}}",
+      "probe": {
+        "os": "Sistema",
+        "ram": "Memoria",
+        "disk": "Espacio libre",
+        "cache": "Carpeta de modelos",
+        "accelerator": "Acelerador",
+        "network": "Descargas de modelos"
+      },
+      "ramLow": "{{value}} · menos de 8 GB, así que usaremos un motor ligero",
+      "cacheWritable": "Con permiso de escritura",
+      "cacheNotWritable": "No se puede escribir aquí: {{error}}",
+      "diskLow": "{{value}} · justo para descargar modelos",
+      "cpuOnly": "Funciona con la CPU. Cuenta con varios segundos por frase. Hemos elegido un motor ligero para ti.",
+      "selfTestFailed": "La prueba de la GPU falló, así que Voicebox usará la CPU. {{reason}}",
+      "selfTestPending": "Probando la GPU…",
+      "networkOk": "{{host}} · {{latency}} ms",
+      "networkSlow": "{{host}} · {{latency}} ms, las descargas pueden ir lentas",
+      "networkOffline": "No se puede conectar con {{host}}. Aún puedes usar los modelos que ya están descargados."
+    },
+    "starter": {
+      "title": "Elige una voz inicial",
+      "description": "Hemos elegido el nivel que mejor se adapta a este equipo. Todas las voces iniciales tienen licencia para uso comercial.",
+      "recommended": "Recomendada",
+      "tiers": {
+        "light": {
+          "name": "Ligera",
+          "summary": "Rápida en cualquier equipo, incluso solo con CPU."
+        },
+        "balanced": {
+          "name": "Equilibrada",
+          "summary": "Habla más natural. Mejor con una GPU."
+        },
+        "best": {
+          "name": "Máxima",
+          "summary": "La mayor calidad. Necesita una GPU potente y más espacio en disco."
+        }
+      },
+      "voice": "Voz: {{name}}",
+      "commercialOk": "Uso comercial permitido",
+      "nonCommercial": "No comercial",
+      "totalDownload": "Descarga: {{size}}",
+      "alreadyDownloaded": "Ya descargada",
+      "needsDisk": "Necesita {{needed}}, tienes {{free}}",
+      "needsNetwork": "Necesita conexión para descargarse",
+      "unavailable": "No disponible en este equipo",
+      "offlineNothing": "No tienes conexión y aún no hay ninguna voz inicial descargada. Omite este paso por ahora y descarga una más tarde desde Modelos.",
+      "downloading": "Descargando {{name}}…",
+      "progress": "{{percent}} % · {{done}} de {{total}}",
+      "speed": "{{speed}}/s",
+      "eta": "Quedan {{eta}}",
+      "connecting": "Conectando…",
+      "downloadDone": "Descargada. Tu voz inicial está lista.",
+      "downloadFailed": "Error de descarga",
+      "folderHint": "Los modelos se guardan en {{path}}. Los registros están en Ajustes → Registros del servidor.",
+      "continueWhileDownloading": "Puedes continuar mientras se descarga."
+    },
+    "privacy": {
+      "title": "Tu voz se queda en este equipo",
+      "local": "Los textos, las grabaciones y las voces se procesan y guardan en este equipo. No se sube nada.",
+      "network": "Voicebox solo se conecta a internet para descargar los modelos que elijas y, en la app de escritorio, para buscar actualizaciones.",
+      "noAccount": "No hay que crear ninguna cuenta ni desactivar ningún seguimiento de uso."
+    },
+    "try": {
+      "title": "Saluda",
+      "description": "Tu voz inicial lee un breve mensaje de bienvenida.",
+      "waitingDownload": "Esperando a que termine de descargarse la voz…",
+      "preparing": "Preparando la voz…",
+      "generating": "Hablando…",
+      "renderedIn": "Generado en {{seconds}} s",
+      "play": "Reproducir de nuevo",
+      "failed": "No ha funcionado: {{error}}",
+      "noVoice": "Aún no hay ninguna voz inicial. Vuelve atrás para elegir una, o abre Voicebox y descarga una más tarde.",
+      "sttTitle": "Prueba de dictado",
+      "sttAction": "Reproducir una muestra",
+      "sttRunning": "Transcribiendo…",
+      "sttResult": "He oído: «{{text}}»"
+    }
+  },
+  "palette": {
+    "title": "Paleta de comandos",
+    "placeholder": "Busca acciones, páginas, voces y tomas…",
+    "empty": "Sin resultados para «{{query}}»",
+    "groups": {
+      "actions": "Acciones",
+      "goTo": "Ir a",
+      "voices": "Voces",
+      "takes": "Tomas recientes",
+      "dubs": "Dubs"
+    },
+    "actions": {
+      "generate": "Generar voz",
+      "newVoice": "Nueva voz",
+      "describeVoice": "Describir una voz",
+      "dictate": "Iniciar dictado",
+      "downloadModel": "Descargar un modelo…",
+      "switchTheme": "Cambiar tema",
+      "openSettings": "Abrir ajustes",
+      "openLogs": "Abrir registros",
+      "shortcuts": "Atajos de teclado",
+      "newDub": "New dub",
+      "openDub": "Open dub…"
+    },
+    "hints": {
+      "themeTo": "Cambiar a {{theme}}"
+    },
+    "footer": {
+      "navigate": "Navegar",
+      "select": "Seleccionar"
+    }
+  },
+  "shortcuts": {
+    "title": "Atajos de teclado",
+    "description": "Los atajos que funcionan ahora mismo en Voicebox.",
+    "scopes": {
+      "global": "En todas partes",
+      "generate": "Generar",
+      "stories": "Historias"
+    },
+    "items": {
+      "palette": "Abrir la paleta de comandos",
+      "settings": "Abrir ajustes",
+      "cheatsheet": "Mostrar esta lista",
+      "close": "Cerrar un diálogo o menú",
+      "playPause": "Reproducir o pausar la toma actual",
+      "generate": "Generar voz a partir del guion",
+      "splitClip": "Dividir el clip seleccionado",
+      "duplicateClip": "Duplicar el clip seleccionado",
+      "deleteClip": "Eliminar el clip seleccionado"
+    }
+  },
+  "dubbing": {
+    "title": "Dubbing",
+    "newDub": "New dub",
+    "searchPlaceholder": "Search dubs…",
+    "noMatches": "No dubs match your search.",
+    "lastEdited": "Edited {{time}}",
+    "lines_one": "{{count}} line",
+    "lines_other": "{{count}} lines",
+    "sourceAuto": "Auto",
+    "status": {
+      "new": "Waiting to start",
+      "empty": "No speech found",
+      "preparing": "Preparing",
+      "preparingPercent": "Preparing {{percent}}%",
+      "generating": "Generating",
+      "generatingCount": "Generating {{done}}/{{total}}",
+      "exporting": "Exporting",
+      "working": "Working",
+      "ready": "Ready to review",
+      "done": "Done",
+      "needsAttention": "Needs attention"
+    },
+    "actions": {
+      "open": "Open",
+      "rename": "Rename",
+      "delete": "Delete"
+    },
+    "rename": {
+      "title": "Rename dub",
+      "save": "Save"
+    },
+    "delete": {
+      "title": "Delete “{{name}}”?",
+      "description": "This removes the dub's transcript, translations, generated takes, voice clones made for it, and everything in its project folder, including exports saved there. Your original file stays where it is, and exports you saved to another folder or voices you saved to your library are kept.",
+      "copiedSource": "The copy of the source file kept in the project folder is removed too.",
+      "confirm": "Delete dub"
+    },
+    "empty": {
+      "title": "Dub a video into another language",
+      "description": "Voicebox transcribes it, translates each line, and speaks it in the original voice.",
+      "drop": "Drop a video or audio file here",
+      "browse": "Choose a file",
+      "formats": "MP4, MOV, MKV, WebM, M4V, WAV, MP3, M4A, FLAC or OGG"
+    },
+    "readiness": {
+      "speechRecognition": "Speech recognition",
+      "speakerDetection": "Speaker detection",
+      "separation": "Background separation",
+      "llm": "LLM",
+      "ready": "Ready",
+      "downloadsOnFirstUse": "Downloads on first use",
+      "notYet": "Not available yet",
+      "install": "Install",
+      "installing": "Installing…",
+      "setUp": "Set up",
+      "builtin": "Built-in",
+      "custom": "Custom",
+      "noFfmpeg": "ffmpeg wasn't found, so video and audio can't be read. Install ffmpeg and restart Voicebox."
+    },
+    "import": {
+      "title": "New dub",
+      "description": "Choose a file and how to dub it. Nothing runs until you press Start.",
+      "chooseFile": "Choose a file",
+      "replaceFile": "Choose another file",
+      "dropHint": "Drop a file or",
+      "spokenLanguage": "Spoken language",
+      "autoDetect": "Detect automatically",
+      "targetLanguages": "Translate into",
+      "targetPlaceholder": "Pick one or more languages",
+      "keepBackground": "Keep music and ambience",
+      "keepBackgroundHint": "Separates the voice from the background so the dub plays over the original music and sound.",
+      "voiceOnlyHint": "The dub has the new voice only, with no background.",
+      "separationMissing": "This needs the background separation model ({{size}} MB).",
+      "installSeparation": "Install",
+      "useVoiceOver": "Use voice-over instead",
+      "voiceOverOn": "Voice-over: the dub plays over the original audio, turned down.",
+      "useSeparation": "Separate instead",
+      "subtitles": "Subtitles",
+      "subtitlesHint": "Optional. Use an SRT or VTT file you already have.",
+      "addSubtitles": "Add SRT or VTT",
+      "removeSubtitles": "Remove",
+      "subtitlesRole": "These subtitles are",
+      "subtitlesSource": "In the spoken language (skip transcription)",
+      "subtitlesTarget": "A translation (skip translating)",
+      "subtitlesLanguage": "Translation language",
+      "voices": "Voices",
+      "voiceClone": "Clone the speaker from the video",
+      "voiceLibrary": "Use one voice from my library",
+      "pickVoice": "Pick a voice",
+      "consent": "I have the right to use the voices in this media, and to clone them for this dub.",
+      "more": "More",
+      "whisperModel": "Speech recognition model",
+      "whisperAuto": "Best downloaded",
+      "parakeetModel": "Parakeet v3 · idiomas europeos",
+      "translationModel": "Translation model",
+      "translationModelOption": "Qwen3 {{size}} · {{gb}} GB",
+      "translationModelBasic": "Lower quality, for low-memory machines",
+      "translationModelHint": "4B is recommended. Smaller models use less memory but make more translation mistakes. Set up an LLM in Settings to use your own.",
+      "fitAuto": "Fit automatically",
+      "fitAutoHint": "Speed up or shorten lines that run over their time slot.",
+      "start": "Start",
+      "starting": "Starting…",
+      "failed": "Couldn't start the dub",
+      "needsTarget": "Pick at least one language to translate into.",
+      "needsVoice": "Pick a voice from your library.",
+      "needsSubtitleLanguage": "Say which language the subtitles are in.",
+      "unsupported": "That file type isn't supported.",
+      "remoteDrop": "This server runs on another computer, so a dropped file can't be read there. Choose the file instead to upload it.",
+      "voiceCantSpeak": "That voice can't speak {{languages}}. Pick another voice or clone the speaker.",
+      "voiceLanguages": "Can't speak {{languages}}"
+    },
+    "editor": {
+      "back": "All dubs",
+      "notFound": "This dub doesn't exist any more.",
+      "translate": "Translate",
+      "translateMissing": "Translate missing ({{count}})",
+      "moreTranslate": "More translation options",
+      "retranslateAll": "Retranslate all lines…",
+      "retranslateTitle": "Retranslate every line?",
+      "retranslateDescription": "This replaces the {{language}} translation of every unlocked line, including your edits. Locked lines stay as they are.",
+      "retranslateConfirm": "Retranslate",
+      "voiceCantSpeak": "The voice {{voice}} can't speak {{language}}, so its lines can't be generated. Pick a voice that can.",
+      "generate": "Generate",
+      "generateStale": "Generate ({{count}})",
+      "export": "Export",
+      "noLines": "No lines yet.",
+      "preparing": "The transcript appears here once preparing is done.",
+      "languageState": {
+        "untranslated": "Untranslated",
+        "translating": "Translating",
+        "ready": "Ready",
+        "issues_one": "{{count}} issue",
+        "issues_other": "{{count}} issues"
+      },
+      "llmSetUp": "Set up an LLM",
+      "search": "Search lines…",
+      "issuesCount_one": "{{count}} issue",
+      "issuesCount_other": "{{count}} issues",
+      "noIssues": "No issues",
+      "previousIssue": "Previous issue (P)",
+      "nextIssue": "Next issue (N)",
+      "onlyIssues": "Only issues",
+      "paste": "Paste translation",
+      "translationPlaceholder": "Translation",
+      "sourceMissing": "The source file is missing. Move it back or relink it to play and export.",
+      "warning": "Note",
+      "saveFailed": "Couldn't save the line",
+      "actionFailed": "That didn't work",
+      "keyboardHint": "Space play · ↑↓ lines · ` A/B · N/P issues · ⌘↵ regenerate"
+    },
+    "line": {
+      "fits": "Fits",
+      "tight": "Tight",
+      "overflow": "Overflow",
+      "stale": "Out of date",
+      "queued": "Queued",
+      "failed": "Failed",
+      "noTake": "No take",
+      "generate": "Generate this line (⌘↵)",
+      "lock": "Lock this line",
+      "unlock": "Unlock this line",
+      "shorten": "Shorten",
+      "suggestion": "Shorter:",
+      "accept": "Accept",
+      "edit": "Edit",
+      "issues": {
+        "overflow": "Too long",
+        "tight": "Tight",
+        "translation_failed": "Translation failed",
+        "synthesis_failed": "Voice failed",
+        "missing_voice": "No voice",
+        "empty_translation": "Untranslated",
+        "wrong_language": "Wrong language",
+        "check_translation": "Check length",
+        "low_confidence": "Unclear audio"
+      }
+    },
+    "player": {
+      "original": "Original",
+      "dub": "Dub",
+      "abHint": "Press ` to switch",
+      "noMix": "Generate to hear the dub.",
+      "noMedia": "No playable media for this project.",
+      "audioOnly": "Audio only"
+    },
+    "details": {
+      "title": "Line details",
+      "none": "Select a line to see its timing.",
+      "slot": "Slot",
+      "take": "Take",
+      "factor": "Speed",
+      "status": "Status",
+      "budget": "Character budget",
+      "mix": "Mix",
+      "backgroundLevel": "Background level",
+      "duck": "Lower background under speech",
+      "mixHint": "Changes apply the next time you generate."
+    },
+    "job": {
+      "cancel": "Cancel",
+      "resume": "Resume",
+      "useModel": "Use Qwen3 {{size}} and resume",
+      "dismiss": "Dismiss",
+      "generatingCount": "Generating {{done}}/{{total}}",
+      "interrupted": "Stopped before it finished.",
+      "failed": "Failed",
+      "cancelled": "Cancelled"
+    },
+    "paste": {
+      "title": "Paste a translation",
+      "description": "Paste one line per row, numbered lines, or an SRT/VTT file. You'll see how it maps before anything changes.",
+      "placeholder": "Paste the translation here…",
+      "preview": "Preview",
+      "back": "Edit text",
+      "matched": "{{matched}} of {{total}} lines matched",
+      "shape": {
+        "timed": "Matched by time",
+        "numbered": "Matched by number",
+        "plain": "Matched in order"
+      },
+      "unmatched_one": "{{count}} pasted line didn't match any line.",
+      "unmatched_other": "{{count}} pasted lines didn't match any line.",
+      "locked": "Locked",
+      "applied_one": "Applied {{count}} line",
+      "applied_other": "Applied {{count}} lines",
+      "apply_one": "Apply {{count}} line",
+      "apply_other": "Apply {{count}} lines"
+    },
+    "export": {
+      "title": "Export",
+      "format": "Format",
+      "formats": {
+        "mp4": "Video (MP4)",
+        "wav": "Audio (WAV)",
+        "srt": "Subtitles (SRT)",
+        "vtt": "Subtitles (VTT)",
+        "txt": "Transcript (TXT)"
+      },
+      "language": "Language",
+      "includeOriginal": "Include the original audio as a second track",
+      "text": "Subtitle text",
+      "textTarget": "Translation",
+      "textSource": "Original",
+      "textBoth": "Both",
+      "speakerPrefix": "Start each line with the speaker's name",
+      "destination": "Save to",
+      "defaultFolder": "The dub's exports folder",
+      "choose": "Choose…",
+      "overflow_one": "{{count}} line overflows; export anyway?",
+      "overflow_other": "{{count}} lines overflow; export anyway?",
+      "issues_one": "{{count}} line still has an issue.",
+      "issues_other": "{{count}} lines still have issues.",
+      "missing_one": "{{count}} line has no dubbed audio yet.",
+      "missing_other": "{{count}} lines have no dubbed audio yet.",
+      "skipMissing": "Leave those lines silent",
+      "noIssues": "No open issues.",
+      "start": "Export",
+      "exporting": "Exporting…",
+      "done": "Saved to",
+      "download": "Download",
+      "failed": "Export failed"
+    }
+  }
+}

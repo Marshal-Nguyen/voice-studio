@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Merged by cargo-packager into the generated Info.plist (Packager.toml [macos] info-plist-path). -->
+<plist version="1.0">
+<dict>
+    <!-- Without this key macOS never asks for microphone access and hands the app silent buffers. -->
+    <key>NSMicrophoneUsageDescription</key>
+    <string>Mimvox records your voice from the microphone you pick to build your voice model.</string>
+    <key>CFBundleLocalizations</key>
+    <array>
+        <string>en</string>
+        <string>uk</string>
+        <string>ru</string>
+        <string>de</string>
+        <string>fr</string>
+        <string>es</string>
+        <string>it</string>
+        <string>ja</string>
+        <string>zh-Hans</string>
+        <string>pt-BR</string>
+        <string>ko</string>
+        <string>hi</string>
+        <string>tr</string>
+        <string>pl</string>
+        <string>id</string>
+        <string>cs</string>
+    </array>
+    <!-- A double click on a licence file opens the app; main.rs takes the file in `on_open_files`. -->
+    <key>CFBundleDocumentTypes</key>
+    <array>
+        <dict>
+            <key>CFBundleTypeName</key>
+            <string>Mimvox licence</string>
+            <key>CFBundleTypeRole</key>
+            <string>Viewer</string>
+            <key>LSHandlerRank</key>
+            <string>Owner</string>
+            <key>LSItemContentTypes</key>
+            <array>
+                <string>io.github.tarpetos.mimvox.licence</string>
+            </array>
+        </dict>
+    </array>
+    <key>UTExportedTypeDeclarations</key>
+    <array>
+        <dict>
+            <key>UTTypeIdentifier</key>
+            <string>io.github.tarpetos.mimvox.licence</string>
+            <key>UTTypeDescription</key>
+            <string>Mimvox licence</string>
+            <key>UTTypeConformsTo</key>
+            <array>
+                <string>public.json</string>
+            </array>
+            <key>UTTypeTagSpecification</key>
+            <dict>
+                <key>public.filename-extension</key>
+                <array>
+                    <string>mvxlic</string>
+                </array>
+            </dict>
+        </dict>
+    </array>
+</dict>
+</plist>

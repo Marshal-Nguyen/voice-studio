@@ -1,0 +1,112 @@
+//! A window paint: the system redraw, or one the loop runs for it, and what the frame reads first.
+
+use super::*;
+
+impl Host {
+    #[cfg(target_os = "macos")]
+    pub(super) fn sync_macos_full_screen_if_changed(&mut self) {
+        if self.win.as_ref().is_some_and(|l| l.native.full_screen.take()) {
+            if let Some(l) = self.win.as_mut() {
+                l.timer_frame.no_longer_quiet();
+                l.loop_frame.touched();
+                sync_chrome_core(self.app.rt_mut(), l, self.chrome, self.titlebar);
+            }
+            self.record_live_window_state();
+        }
+    }
+
+    /// The system's paint (`RedrawRequested`), or one the loop runs for a window whose paint
+    /// the system keeps putting off (`Redraw`).
+    pub(in crate::window) fn paint(&mut self, event_loop: &ActiveEventLoop) {
+        // The frame a due timer asked for drew, or ran covered in `draw`.
+        if let Some(l) = &mut self.win { l.timer_frame.drawn(); }
+        // AppKit paints off its own display link; elsewhere a paint holds what it asks for.
+        #[cfg(not(target_os = "macos"))]
+        if let Some(l) = &self.win { l.redraw_step(RedrawEvent::Paint); }
+        // `App::float_on_open`: release fixed min/max size limits on the first paint after the
+        // first frame completes (after winit receives the Wayland frame callback confirming the
+        // mapping commit was applied).
+        #[cfg(all(unix, not(target_os = "macos"), not(target_os = "ios"), not(target_os = "android")))]
+        if let Some(l) = &mut self.win {
+            for effect in float_on_open::step(&mut l.native.float_on_open, float_on_open::Event::Paint) {
+                match effect {
+                    float_on_open::Effect::Release => {
+                        float_on_open::release(&l.window, &self.options, self.geometry.min_size);
+                        #[cfg(target_os = "linux")]
+                        if self.wayland {
+                            l.native.mode.commit_surface();
+                        }
+                    }
+                    float_on_open::Effect::RequestRedraw => l.request_redraw(),
+                }
+            }
+        }
+        #[cfg(target_os = "macos")]
+        let satisfied = self.win.as_ref().is_some_and(Win::take_redraw_on_paint);
+        // A new accent, scroller style, light/dark, contrast, reduced-motion or double-click
+        // preference asks every window to redraw.
+        {
+            let rt = self.app.rt_mut();
+            rt.set_system_accent(crate::system_accent());
+            rt.set_system_scroll_bars_state(crate::platform::scroll_bars::current().with_override(self.args.scroll_bars));
+            rt.set_system_text_scale(crate::platform::text_scale::cached());
+            #[cfg(target_os = "windows")]
+            {
+                rt.sync_windows_tablet_mode_if_changed();
+                rt.sync_windows_languages_if_changed();
+            }
+            #[cfg(target_os = "linux")]
+            {
+                rt.set_system_reduced_motion(crate::platform::preferences::reduced_motion());
+                let has_contrast = rt.system_contrast().is_some();
+                rt.set_system_increased_contrast(crate::platform::preferences::increased_contrast_with(has_contrast));
+                rt.double_click_interval = crate::platform::preferences::double_click_interval();
+                rt.set_system_caret_blink(crate::platform::caret_blink::current());
+            }
+            if self.args.theme.is_none() && let Some(dark) = self.win.as_ref().and_then(|l| crate::platform::preferences::desktop_dark(&l.window)) {
+                rt.set_system_dark(dark);
+            }
+        }
+        #[cfg(target_os = "linux")]
+        self.apply_window_color_scheme();
+        #[cfg(target_os = "macos")]
+        self.sync_macos_full_screen_if_changed();
+        // A `DisplayTick` that already drew and settled the queued work leaves a stale
+        // `RedrawRequested` in winit's queue. Skip it while resting with nothing changed so it
+        // cannot bump a coasting display link back to `Active` for a duplicate frame.
+        #[cfg(target_os = "macos")]
+        if satisfied && self.win.as_ref().is_some_and(|l| crate::window::Presented::is_valid(&l.presented) && !l.has_urgent_admission()) {
+            let rt = self.app.rt();
+            if !rt.stale() && !rt.live_pending() && !rt.text.async_fallbacks_ready() && !rt.has_pending_input() && !rt.has_pending_frame_captures() && !rt.has_pending_after_presented() && rt.host.window_frame.is_none() {
+                return;
+            }
+        }
+        // The window procedure asks for this paint when a caption button's hover or
+        // press changes.
+        #[cfg(target_os = "windows")]
+        if let Some(l) = &self.win { sync_chrome_core(self.app.rt_mut(), l, self.chrome, self.titlebar); }
+        // Wayland windows refresh chrome, desktop button layout, and configure state (decoration
+        // mode, tiled edges, allowed actions, full screen, maximize) from winit's cached state
+        // with no IPC.
+        #[cfg(all(unix, not(target_os = "macos"), not(target_os = "ios"), not(target_os = "android")))]
+        if self.wayland && let Some(l) = &self.win { sync_chrome_core(self.app.rt_mut(), l, self.chrome, self.titlebar); }
+        // X11 `PropertyNotify` on EWMH/GTK WM-state atoms sets a per-window flag and asks for
+        // `RedrawRequested`; sync chrome only when that flag fired, or refresh the caption without
+        // an X11 round trip when the desktop's button layout changed (zero IPC on ordinary redraws).
+        #[cfg(x11)]
+        if !self.wayland && let Some(l) = &self.win {
+            if winit::platform::x11::WindowExtX11::take_wm_state_changed(&*l.window) {
+                sync_chrome_core(self.app.rt_mut(), l, self.chrome, self.titlebar);
+            } else if l.native.own_frame
+                && l.native.desktop_layout_gen.get() != crate::titlebar::linux::desktop_layout_generation()
+            {
+                chrome::sync_chrome_without_wm_query(self.app.rt_mut(), l, self.chrome, self.titlebar);
+            }
+        }
+        self.redraw();
+        self.shell(event_loop);
+        // What asked for a frame while it painted waits for the turn's end.
+        #[cfg(not(target_os = "macos"))]
+        if let Some(l) = &self.win { l.redraw_step(RedrawEvent::Painted); }
+    }
+}

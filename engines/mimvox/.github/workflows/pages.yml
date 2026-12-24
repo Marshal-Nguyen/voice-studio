@@ -1,0 +1,74 @@
+name: Project page
+
+on:
+  push:
+    branches: [master]
+    paths: ["README.md", "docs/readme/**", "site/**", "docs/media/demo.gif", "docs/media/tutorial.jpg", "docs/media/licence-video.jpg", "docs/media/social-preview.png", "docs/samples/**", "tools/release/icons/icon_256x256.png", ".github/workflows/pages.yml"]
+  schedule:
+    - cron: "23 4 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build the project page
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - name: Put the page together
+        run: |
+          mkdir _site
+          cp site/index.html site/waitlist.html site/commercial.html site/mark.html site/privacy.html site/app-store-support.html site/mark-*.png site/commercial-card.png site/sitemap.xml docs/media/demo.gif docs/media/tutorial.jpg docs/media/licence-video.jpg docs/media/social-preview.png _site/
+          cp tools/release/icons/icon_256x256.png _site/icon.png
+          cp -r docs/samples _site/samples
+      - name: Draw the README badges
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          n=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases" \
+            --jq '.[] | select(.draft | not) | .assets[] | select(.name | test("[.](json|txt|sig)$|[.]app[.]tar[.]gz$") | not) | .download_count' \
+            | awk '{ s += $1 } END { print s + 0 }')
+          downloads=$(awk -v n="$n" 'BEGIN { if (n < 1000) print n; else { m = sprintf("%.1fk", int(n / 100) / 10); sub(/\.0k$/, "k", m); print m } }')
+          release=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)
+          sponsors=$(gh api graphql -f query='{ user(login: "tarpetos") { sponsors { totalCount } } }' \
+            --jq .data.user.sponsors.totalCount 2>/dev/null || echo 0)
+          [ "${sponsors:-0}" -gt 0 ] || sponsors=%E2%9D%A4
+          mkdir -p _site/badges
+          grep -ohE 'badges/(downloads|release|sponsor)-[a-z]+[.]svg[?]label=[^"&]*' README.md docs/readme/README_*.md | sort -u | while IFS= read -r ref; do
+            name=${ref#badges/}
+            name=${name%%.svg*}
+            case $name in
+              downloads-*) message=$downloads color=brightgreen logo= ;;
+              sponsor-*) message=$sponsors color=ea4aaa logo=githubsponsors ;;
+              *) message=$release color=e8743b logo= ;;
+            esac
+            curl -fsS --retry 5 --retry-all-errors -o "_site/badges/$name.svg" \
+              "https://img.shields.io/badge/${ref#*label=}-${message//-/--}-$color?logo=$logo"
+          done
+          ls _site/badges
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: _site
+
+  # Its own job: right after the upload, in the same job, GitHub sometimes does not list the artifact yet.
+  deploy:
+    name: Publish the project page
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5

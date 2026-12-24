@@ -1,0 +1,16 @@
+[package]
+name = "xtask"
+version = "0.1.0"
+edition = "2024"
+description = "Release tasks for Mimvox: cargo xtask release X.Y.Z"
+license = "PolyForm-Noncommercial-1.0.0"
+publish = false
+
+[dependencies]
+anyhow.workspace = true
+clap = { version = "4.6.8", features = ["derive"] }
+semver = "1"
+image = { version = "0.25", default-features = false, features = ["png"] }
+gif = "0.14"
+color_quant = "1.1"
+mimvox-engine-client.workspace = true

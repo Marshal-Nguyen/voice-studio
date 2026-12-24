@@ -1,0 +1,377 @@
+//! Rich text block/line fills, span decorations, pills, inline icons/images and highlights.
+
+use super::{IconPaint, *};
+
+/// Destination rect (device px) for an inline or pill image of native size `size` fitted inside
+/// `[at[0], at[1], drawn[0], drawn[1]]`. At rest, near-1:1 sizes snap to exact native texels and
+/// the origin snaps onto the 1/64-quantised device grid (against `0.0` because `at` comes from
+/// the snapped text box `r`, whose edges already carry `round(rigid)` rather than raw `rigid`).
+fn inline_image_rect(at: [f32; 2], drawn: [f32; 2], size: [f32; 2], resting: bool) -> [f32; 4] {
+    let [w, h] = size;
+    let k = (drawn[0] / w).min(drawn[1] / h);
+    let (dw, dh) = if resting && (w * k - w).abs() < 0.05 && (h * k - h).abs() < 0.05 {
+        (w, h)
+    } else {
+        (w * k, h * k)
+    };
+    let (x, y) = (at[0] + (drawn[0] - dw) * 0.5, at[1] + (drawn[1] - dh) * 0.5);
+    if resting {
+        [on_grid(x, 0.0), on_grid(y, 0.0), dw, dh]
+    } else {
+        [x, y, dw, dh]
+    }
+}
+
+impl RuntimeCore {
+    pub(super) fn paint_block_and_line_fills(&mut self, leaf: &TextLeaf) {
+        let &TextLeaf {
+            i, s, srgb, o, color, tk, raster, scale_motion, x0, x1, rest_origin, still_origin, glide, clip, fade, ..
+        } = leaf;
+        let (Some(spec), Some(laid)) = (&self.tree.nodes[i].text, &self.tree.nodes[i].text_layout) else { return };
+        let flow = laid.view();
+        let blocks = spec.cold.blocks.iter().any(|&b| b != crate::edit::Block::Paragraph);
+        let line_fills = !spec.cold.line_fills.is_empty();
+        if !blocks && !line_fills {
+            return;
+        }
+        let text_paint = TextPaint {
+            spec, layout: flow, origin: rest_origin, still_origin, x: (x0 - glide[0], x1 - glide[0]), s, tk, raster,
+            scale_motion, glide, color, o, srgb, clip, fade,
+        };
+        if blocks {
+            emit_block_decorations(&mut self.instances, &mut self.text, &mut self.images, &mut self.paint.glyph_scratch, &text_paint);
+        }
+        if line_fills {
+            let drawn = self.tree.nodes[i].elided.map(|e| e.line_fills(&spec.cold.line_fills));
+            emit_line_fills(&mut self.instances, drawn.as_deref().unwrap_or(&spec.cold.line_fills), &text_paint);
+        }
+    }
+
+    pub(super) fn paint_text_decorations(&mut self, leaf: &mut TextLeaf, link_fx: &links::LinkFx) {
+        let TextLeaf {
+            i, s, srgb, now, o, color, tk, raster, scale_motion, resting_image, rest_origin: base_rest, glide, clip, fade, shown, shown_x, ..
+        } = *leaf;
+        let n = &self.tree.nodes[i];
+        let (Some(spec), Some(laid)) = (&n.text, &n.text_layout) else { return };
+        let flow = laid.view();
+        // Decorations at `raster != 1.0` (inside a still zoomed ancestor) scale from `[0, 0]`
+        // as before; at `raster == 1.0`, `still_origin` matches `Still && tk == 1.0` on landing.
+        let base_d_origin = if scale_motion == ScaleMotion::Still && tk == 1.0 {
+            base_rest
+        } else if let Some(so) = leaf.still_origin && scale_motion == ScaleMotion::Moving && (raster - 1.0).abs() <= 1e-5 {
+            so
+        } else {
+            [0.0, 0.0]
+        };
+        let reveal = if spec.cold.advance_in.is_none() { self.motion.reveal_fade(n.id) } else { None };
+        let drawn_len = n.elided.map_or(spec.content.len(), |e| e.drawn_len(spec.content.len()));
+        self.paint.deco_scratch.clear();
+        self.paint.pill_icons_scratch.clear();
+        self.paint.pill_images_scratch.clear();
+        self.paint.bare_all_scratch.clear();
+        let pill_bg = spec.cold.pill_colors.map_or(spec.rich_style().link.alpha(0.2), |(bg, _)| bg);
+        for piece in flow.pieces_in(leaf.rows.start, leaf.rows.end) {
+            let layout = piece.layout;
+            let lines = piece.line_range();
+            let d_origin = [base_d_origin[0] + piece.x, base_d_origin[1] + piece.y];
+            let (spans_here, pills_here, span_boxes_here) = (
+                piece.spans(&spec.spans),
+                piece.pills(&spec.cold.pills),
+                piece.span_boxes(&spec.cold.span_boxes),
+            );
+            // Elided text draws its decorations and pills over the drawn string's offsets.
+            let drawn_pills = n.elided.map(|e| e.pills(&pills_here));
+            let pills = drawn_pills.as_deref().unwrap_or(&pills_here);
+            let from = self.paint.deco_scratch.len();
+            crate::text::pill_chips_with_images_in_lines(
+                layout,
+                lines.clone(),
+                pills,
+                spec.style.size,
+                s,
+                d_origin,
+                pill_bg,
+                &mut self.paint.deco_scratch,
+                &mut self.paint.pill_icons_scratch,
+                &mut self.paint.pill_images_scratch,
+            );
+            let drawn_boxes = n.elided.map(|e| e.span_boxes(&span_boxes_here));
+            crate::text::span_box_decorations_in_lines(layout, lines.clone(), drawn_boxes.as_deref().unwrap_or(&span_boxes_here), spec.style.size, s, d_origin, &mut self.paint.deco_scratch);
+            let drawn_spans = n.elided.map(|e| e.spans(&spans_here));
+            let spans = drawn_spans.as_deref().unwrap_or(&spans_here);
+            let drawn_rings = n.elided.map(|e| e.rings(&spec.cold.rings));
+            self.text.decorations_with_rings_in_lines(
+                layout,
+                lines.clone(),
+                spans,
+                drawn_rings.as_deref().unwrap_or(&spec.cold.rings),
+                spec.cold.span_radius,
+                s,
+                d_origin,
+                &mut self.paint.deco_scratch,
+            );
+            if !piece.is_whole() {
+                for d in &mut self.paint.deco_scratch[from..] {
+                    d.byte = piece.content(d.byte as usize) as u32;
+                }
+            }
+            if !pills.is_empty() {
+                if let Some(e) = n.elided {
+                    self.paint.bare_scratch.clear();
+                    crate::text::bare_icons_in_lines(layout, lines.clone(), pills, s, d_origin, &mut self.paint.bare_scratch);
+                    for &(k, at, px) in &self.paint.bare_scratch {
+                        if let Some((orig_idx, _)) = spec
+                            .cold
+                            .pills
+                            .iter()
+                            .enumerate()
+                            .filter(|(_, p)| e.pill_range(p.start as usize, p.end as usize).is_some())
+                            .nth(k)
+                        {
+                            self.paint.bare_all_scratch.push((orig_idx, at, px));
+                        }
+                    }
+                } else if piece.is_whole() {
+                    crate::text::bare_icons_in_lines(layout, lines.clone(), pills, s, d_origin, &mut self.paint.bare_all_scratch);
+                } else {
+                    self.paint.bare_scratch.clear();
+                    crate::text::bare_icons_in_lines(layout, lines.clone(), pills, s, d_origin, &mut self.paint.bare_scratch);
+                    for &(k, at, px) in &self.paint.bare_scratch {
+                        if let Some((orig_idx, _)) = spec
+                            .cold
+                            .pills
+                            .iter()
+                            .enumerate()
+                            .filter(|(_, p)| piece.start <= p.start as usize && p.end as usize <= piece.end && p.start < p.end)
+                            .nth(k)
+                        {
+                            self.paint.bare_all_scratch.push((orig_idx, at, px));
+                        }
+                    }
+                }
+            }
+        }
+        if !spec.cold.highlights.is_empty() {
+            let drawn = n.elided.map(|e| e.highlights(&spec.cold.highlights));
+            self.text.highlight_decorations_flow(
+                flow,
+                drawn.as_deref().unwrap_or(&spec.cold.highlights),
+                drawn_len,
+                s,
+                base_d_origin,
+                leaf.rows.clone(),
+                &mut self.paint.deco_scratch,
+            );
+        }
+        for piece in flow.pieces_in(leaf.rows.start, leaf.rows.end) {
+            let lines = piece.line_range();
+            let d_origin = [base_d_origin[0] + piece.x, base_d_origin[1] + piece.y];
+            let strikes = piece.strikes(&spec.cold.strikes);
+            let double_strikes = piece.double_strikes(&spec.cold.double_strikes);
+            let double_underlines = piece.double_underlines(&spec.cold.double_underlines);
+            let overlines = piece.overlines(&spec.cold.overlines);
+            let from = self.paint.deco_scratch.len();
+            // Run link hover/focus/press updates before range line decorations so a hovered link
+            // only recolors resting `Span::underline` rects and never one half of a double line.
+            link_fx.decos_piece(&piece, drawn_len, s, d_origin, &mut self.paint.deco_scratch);
+            if !strikes.is_empty()
+                || !double_strikes.is_empty()
+                || !double_underlines.is_empty()
+                || !overlines.is_empty()
+            {
+                let spans_here = piece.spans(&spec.spans);
+                let drawn_spans = n.elided.map(|e| e.spans(&spans_here));
+                let spans = drawn_spans.as_deref().unwrap_or(&spans_here);
+                if !double_underlines.is_empty() {
+                    let drawn = n.elided.map(|e| e.double_underlines(&double_underlines));
+                    self.text.double_underline_decorations_in_lines(piece.layout, lines.clone(), spans, drawn.as_deref().unwrap_or(&double_underlines), color, s, d_origin, &mut self.paint.deco_scratch);
+                }
+                if !strikes.is_empty() {
+                    let drawn = n.elided.map(|e| e.strikes(&strikes));
+                    self.text.strike_decorations_in_lines(piece.layout, lines.clone(), spans, drawn.as_deref().unwrap_or(&strikes), color, s, d_origin, &mut self.paint.deco_scratch);
+                }
+                if !double_strikes.is_empty() {
+                    let drawn = n.elided.map(|e| e.double_strikes(&double_strikes));
+                    self.text.double_strike_decorations_in_lines(piece.layout, lines.clone(), spans, drawn.as_deref().unwrap_or(&double_strikes), color, s, d_origin, &mut self.paint.deco_scratch);
+                }
+                if !overlines.is_empty() {
+                    let drawn = n.elided.map(|e| e.overlines(&overlines));
+                    self.text.overline_decorations_in_lines(piece.layout, lines.clone(), spans, drawn.as_deref().unwrap_or(&overlines), color, s, d_origin, &mut self.paint.deco_scratch);
+                }
+            }
+            if !piece.is_whole() {
+                for d in &mut self.paint.deco_scratch[from..] {
+                    d.byte = piece.content(d.byte as usize) as u32;
+                }
+            }
+        }
+        if !spec.cold.rings.is_empty()
+            || spec.cold.highlights.iter().any(|h| h.ring.is_some())
+            || spec.cold.pills.iter().any(|p| p.ring.is_some())
+            || spec.cold.span_boxes.iter().any(|b| b.style.border_ring().is_some())
+        {
+            // Adjacent backgrounds overlap by bg_pad. Paint ringed chips after
+            // plain fills so a neighboring fill cannot erase an inset edge;
+            // keep underlines/strikes/overlines above both. No sorting on the ringless path.
+            self.paint.deco_scratch.sort_by_key(|d| {
+                if d.radius == 0.0 && d.corners.is_none() && d.ring.is_none() { 2 } else { u8::from(d.ring.is_some()) }
+            });
+        }
+        if base_d_origin != base_rest || tk != 1.0 {
+            for d in &mut self.paint.deco_scratch {
+                d.rect = scale_about(d.rect, base_rest, base_d_origin, tk);
+                d.radius *= tk;
+                if let Some(corners) = &mut d.corners { *corners = corners.map(|r| r * tk); }
+                if let Some((_, rw)) = &mut d.ring { *rw *= tk; }
+            }
+        }
+        if glide != [0.0; 2] {
+            for d in &mut self.paint.deco_scratch {
+                d.rect[0] += glide[0];
+                d.rect[1] += glide[1];
+            }
+        }
+        for d in &self.paint.deco_scratch {
+            let alpha = if d.ring.is_some() {
+                reveal.map_or(1.0, |fade_rev| fade_rev.alpha(d.byte, self.scene.store().node_time(n.id)))
+            } else {
+                1.0
+            };
+            let c = premul(d.color, o * alpha, srgb);
+            let mut inst = rect_inst(d.rect, c, d.radius, clip, fade);
+            if let Some(corners) = d.corners {
+                let half = d.rect[2].min(d.rect[3]) * 0.5;
+                inst.radii = corners.map(|r| r.min(half));
+            }
+            if let Some((rc, rw)) = d.ring {
+                inst.border = premul(rc, o * alpha, srgb);
+                inst.params[0] = rw;
+                // The opacity the colours carry, so the ring hides the chip's fill by its own alpha.
+                inst.params[3] = o * alpha;
+            }
+            self.instances.push(inst);
+        }
+        let pill_fg_default = spec.cold.pill_colors.and_then(|(_, fg)| fg).unwrap_or(color);
+        let el_icon_anim_rate = n.vis.icon_anim_rate;
+        let node_id = n.id;
+        let el_icon_playback = self
+            .scene
+            .get(node_id, P_ICON_PROGRESS)
+            .map(crate::AnimPlayback::progress)
+            .unwrap_or(n.vis.icon_playback);
+        for idx in 0..self.paint.pill_icons_scratch.len() {
+            let pi = self.paint.pill_icons_scratch[idx];
+            let pill_fg = pi.fg.unwrap_or(pill_fg_default);
+            let rate = pi.rate.unwrap_or(el_icon_anim_rate);
+            let playback = pi.playback.unwrap_or(el_icon_playback);
+            let scope_id = super::icon::pill_icon_scope(node_id, pi.start);
+            let at = [
+                base_rest[0] + (pi.at[0] - base_d_origin[0]) * tk + glide[0],
+                base_rest[1] + (pi.at[1] - base_d_origin[1]) * tk + glide[1],
+            ];
+            let drawn = pi.px as f32 * tk;
+            let px_r = (pi.px as f32 * raster).round().max(1.0) as u32;
+            IconPaint {
+                text: &mut self.text, paint: &mut self.paint, instances: &mut self.instances,
+                reduced_motion: self.reduced_motion, live_visible: self.frame.live.visible(),
+                t: self.t, time_scale: self.time_scale, node_id, o, srgb, clip, fade,
+            }
+            .inline(pi.icon, px_r, drawn, at, pill_fg, rate, playback, scope_id);
+        }
+        self.paint.pill_icons_scratch.clear();
+        let mut inline_image_wake: Option<f64> = None;
+        let mut pill_images = std::mem::take(&mut self.paint.pill_images_scratch);
+        for (pixels, px, at) in pill_images.drain(..) {
+            let at = [
+                base_rest[0] + (at[0] - base_d_origin[0]) * tk + glide[0],
+                base_rest[1] + (at[1] - base_d_origin[1]) * tk + glide[1],
+            ];
+            let drawn = px * tk;
+            let (w, h) = pixels.size();
+            if w == 0 || h == 0 {
+                continue;
+            }
+            let rect = inline_image_rect(at, [drawn, drawn], [w as f32, h as f32], resting_image);
+            let visible = shown_x[1] > shown_x[0] && shown[1] > shown[0]
+                && rect[2] > 0.0 && rect[3] > 0.0
+                && rect[0] + rect[2] > shown_x[0] && rect[0] < shown_x[1]
+                && rect[1] + rect[3] > shown[0] && rect[1] < shown[1];
+            if visible && let Some((image, next)) = self.images.place_at(&pixels, [rect[2], rect[3]], Some(now)) {
+                if let Some(at) = next {
+                    self.paint.fast.had_unkeepable_image = true;
+                    inline_image_wake = Some(inline_image_wake.map_or(at, |prev| prev.min(at)));
+                }
+                self.instances.push(Instance {
+                    rect,
+                    radii: [0.0; 4],
+                    fill: [0.0, 0.0, 0.0, o],
+                    border: [0.0; 4],
+                    params: [image.page as f32, KIND_IMAGE, placed_image_flags(&image) as f32, 1.0],
+                    uv: image.rect.map(|v| v as f32),
+                    clip,
+                    fade: crate::render::pack_fade(fade, clip, clip),
+                });
+            }
+        }
+        self.paint.pill_images_scratch = pill_images;
+        for idx in 0..self.paint.bare_all_scratch.len() {
+            let (pill_idx, at, px) = self.paint.bare_all_scratch[idx];
+            let Some(pill) = self.tree.nodes[i].text.as_ref().and_then(|sp| sp.cold.pills.get(pill_idx)) else { continue };
+            let Some(b) = pill.bare.as_deref() else { continue };
+            let mut at = [
+                base_rest[0] + (at[0] - base_d_origin[0]) * tk + glide[0],
+                base_rest[1] + (at[1] - base_d_origin[1]) * tk + glide[1],
+            ];
+            let mut drawn = [px[0] * tk, px[1] * tk];
+            // A replacing image's clear margins draw past its box.
+            if let Some(bleed) = b.replace.map(|r| r.bleed * s * tk).filter(|&v| v > 0.0) {
+                at = [at[0] - bleed, at[1] - bleed];
+                drawn = [drawn[0] + 2.0 * bleed, drawn[1] + 2.0 * bleed];
+            }
+            // An image fits its box, keeping its shape; a glyph takes the text's colour.
+            if let Some(pixels) = &b.image
+                && let (w, h) = pixels.size()
+                && w > 0
+                && h > 0
+            {
+                let rect = inline_image_rect(at, drawn, [w as f32, h as f32], resting_image);
+                // An inline image outside its clip or viewport draws nothing and wakes nothing.
+                let visible = shown_x[1] > shown_x[0] && shown[1] > shown[0]
+                    && rect[2] > 0.0 && rect[3] > 0.0
+                    && rect[0] + rect[2] > shown_x[0] && rect[0] < shown_x[1]
+                    && rect[1] + rect[3] > shown[0] && rect[1] < shown[1];
+                if visible && let Some((image, next)) = self.images.place_at(pixels, [rect[2], rect[3]], Some(now)) {
+                    if let Some(at) = next {
+                        self.paint.fast.had_unkeepable_image = true;
+                        inline_image_wake = Some(inline_image_wake.map_or(at, |prev| prev.min(at)));
+                    }
+                    self.instances.push(Instance {
+                        rect,
+                        radii: [(b.radius * s * tk).min(rect[2].min(rect[3]) * 0.5); 4],
+                        fill: [0.0, 0.0, 0.0, o],
+                        border: [0.0; 4],
+                        params: [image.page as f32, KIND_IMAGE, placed_image_flags(&image) as f32, 1.0],
+                        uv: image.rect.map(|v| v as f32),
+                        clip,
+                        fade: crate::render::pack_fade(fade, clip, clip),
+                    });
+                }
+                continue;
+            }
+            let Some(icon) = pill.icon else { continue };
+            let pill_fg = pill.fg.unwrap_or(color);
+            let rate = pill.icon_anim_rate.unwrap_or(el_icon_anim_rate);
+            let playback = pill.icon_playback.unwrap_or(el_icon_playback);
+            let scope_id = super::icon::pill_icon_scope(node_id, pill.start);
+            let px_r = (px[0] * raster).round().max(1.0) as u32;
+            IconPaint {
+                text: &mut self.text, paint: &mut self.paint, instances: &mut self.instances,
+                reduced_motion: self.reduced_motion, live_visible: self.frame.live.visible(),
+                t: self.t, time_scale: self.time_scale, node_id, o, srgb, clip, fade,
+            }
+            .inline(icon, px_r, drawn[0], at, pill_fg, rate, playback, scope_id);
+        }
+        self.paint.bare_all_scratch.clear();
+        leaf.inline_image_wake = inline_image_wake;
+    }
+}

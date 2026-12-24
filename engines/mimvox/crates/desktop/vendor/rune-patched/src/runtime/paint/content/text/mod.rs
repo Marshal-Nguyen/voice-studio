@@ -1,0 +1,521 @@
+//! Rich text leaf painting: layout origin, glyph emission and translation-independent quad reuse.
+
+mod deco;
+mod effects;
+mod field;
+mod gradient;
+
+pub(in crate::runtime) use gradient::GradientGlyphCache;
+
+use super::{clip::band_line_range, icon::IconPaint, *};
+
+/// Shared per-leaf geometry and paint state across text setup, field overlays, decorations and
+/// glyph emission.
+pub(super) struct TextLeaf {
+    pub(super) i: usize,
+    pub(super) text_start: usize,
+    pub(super) s: f32,
+    pub(super) srgb: bool,
+    pub(super) now: f64,
+    pub(super) r: [f32; 4],
+    pub(super) o: f32,
+    pub(super) color: Color,
+    pub(super) tk: f32,
+    pub(super) raster: f32,
+    pub(super) scale_motion: ScaleMotion,
+    pub(super) gliding: bool,
+    pub(super) resting_image: bool,
+    pub(super) place_masks: bool,
+    pub(super) direct: bool,
+    pub(super) ins: [f32; 4],
+    pub(super) x0: f32,
+    pub(super) x1: f32,
+    pub(super) y0: f32,
+    pub(super) y1: f32,
+    pub(super) origin: [f32; 2],
+    pub(super) rest_origin: [f32; 2],
+    pub(super) still_origin: Option<[f32; 2]>,
+    pub(super) glide: [f32; 2],
+    pub(super) off: [f32; 2],
+    pub(super) clip: [f32; 4],
+    pub(super) fade: [f32; 4],
+    pub(super) shown: [f32; 2],
+    pub(super) shown_x: [f32; 2],
+    pub(super) text_fades: bool,
+    pub(super) input_caret: Option<[f32; 4]>,
+    pub(super) caret: Option<[f32; 4]>,
+    pub(super) selected_ink: Option<(usize, usize, [f32; 4])>,
+    pub(super) rows: std::ops::Range<f32>,
+    pub(super) inline_image_wake: Option<f64>,
+}
+
+impl RuntimeCore {
+    #[allow(clippy::too_many_arguments)]
+    pub(in crate::runtime::paint::content) fn paint_leaf_text(
+        &mut self,
+        i: usize,
+        b: &LeafBox,
+        group: f32,
+        text_color: Color,
+        link_fx: links::LinkFx,
+        sel_ranges: &[(usize, usize, usize)],
+        mark_ranges: &[(usize, usize, usize)],
+        glyph_count: &mut usize,
+    ) -> Option<usize> {
+        let (s, srgb, now) = (self.env.scale, self.paint.srgb_blend, self.t);
+        let LeafBox {
+            r, r_exact, exact_off, snaps, sc, o, clip: outer_clip, fade, pressed, press_to,
+            cover, scale_motion, rest, still_r, moving_to_one, gliding, pos_gliding, caret: input_caret, shown: outer_shown, shown_x: outer_shown_x, ..
+        } = *b;
+        let text_start = self.instances.len();
+        let (node_id, color, tk, raster, zk, zr) = {
+            let n = &self.tree.nodes[i];
+            let color = text_tint(n, text_color, group, press_to, pressed);
+            let (zk, zr) = match cover {
+                Some((k, c)) => (k, [r[0] + c[0] * s, r[1] + c[1] * s,
+                    r[0] + (c[0] + n.local.w * k) * s, r[1] + (c[1] + n.local.h * k) * s]),
+                None => (sc, r),
+            };
+            let tk = if cover.is_some() { 1.0 } else { sc };
+            let raster = if cover.is_some() { 1.0 } else { scale_motion.raster(sc, rest) };
+            (n.id, color, tk, raster, zk, zr)
+        };
+        if cover.is_none() && scale_motion == ScaleMotion::Live {
+            self.paint.scale_frame = Some(AnotherFrame);
+        }
+        let has_grad = self.tree.nodes[i].text.as_deref().is_some_and(TextSpec::has_text_gradient);
+        let place_masks = if has_grad {
+            self.text.set_emit(crate::text::outline::Emit::Atlas);
+            false
+        } else {
+            self.text.begin_text(node_id.0, cover.is_none() && scale_motion != ScaleMotion::Still)
+                .into_iter().any(|e| e == crate::text::outline::PathEffect::PlaceMasks)
+        };
+        if place_masks {
+            self.paint.scale_frame = Some(AnotherFrame);
+        }
+        let direct = self.text.emit() == crate::text::outline::Emit::Outline;
+        let (ins, x0, x1, y0, y1, mut origin, mut still_origin, glide, off) = {
+            let n = &self.tree.nodes[i];
+            let (Some(spec), Some(laid)) = (&n.text, &n.text_layout) else {
+                self.text.set_emit(crate::text::outline::Emit::Atlas);
+                return None;
+            };
+            let flow = laid.view();
+            let ins = n.inset.map(|v| v * zk * s);
+            let zr = if cover.is_none() && n.input.is_none() && ((sc - 1.0).abs() <= 1e-5 || moving_to_one) {
+                [zr[0] + exact_off[0], zr[1] + exact_off[1], zr[2] + exact_off[0], zr[3] + exact_off[1]]
+            } else {
+                zr
+            };
+            let (x0, x1) = (zr[0] + ins[0], zr[2] - ins[2]);
+            let (y0, y1) = (zr[1] + ins[1], zr[3] - ins[3]);
+            let origin = [
+                text_x(spec, x0, x1, text_width(flow.full_width() * tk), flow.flow()),
+                text_y(spec, y0, y1, text_height(spec, flow, s) * tk),
+            ];
+            let still_origin = still_r.map(|sr| {
+                let sins = n.inset.map(|v| v * raster * s);
+                let (sx0, sx1) = (sr[0] + sins[0], sr[2] - sins[2]);
+                let (sy0, sy1) = (sr[1] + sins[1], sr[3] - sins[3]);
+                [
+                    text_x(spec, sx0, sx1, text_width(flow.full_width() * raster), flow.flow()),
+                    text_y(spec, sy0, sy1, text_height(spec, flow, s) * raster),
+                ]
+            });
+            let (glide, off) = if gliding && cover.is_none() && scale_motion == ScaleMotion::Still {
+                ([pixel_snap::text_glide(r[0]), pixel_snap::text_glide(r[1])], [r[0] - r[0].round(), r[1] - r[1].round()])
+            } else {
+                ([0.0; 2], [0.0; 2])
+            };
+            (ins, x0, x1, y0, y1, origin, still_origin, glide, off)
+        };
+        let (mut clip, mut shown, mut shown_x, mut text_fades) = (outer_clip, outer_shown, outer_shown_x, false);
+        let single_scroll = {
+            let n = &self.tree.nodes[i];
+            if let (Some(spec), Some(laid), Some(inp)) = (&n.text, &n.text_layout, n.input.as_ref().filter(|inp| inp.single_line))
+                && let Some(layout) = laid.single()
+            {
+                let raw_scroll = single_line_scroll(&mut self.edit.input_scroll, &n.path, inp, &spec.content, layout, s, (x1 - x0) / tk.max(1e-4));
+                Some((raw_scroll, layout.full_width() * tk > x1 - x0))
+            } else {
+                None
+            }
+        };
+        if let Some((raw_scroll, overflows)) = single_scroll {
+            origin[0] -= raw_scroll * tk;
+            if let Some(so) = &mut still_origin {
+                so[0] -= raw_scroll * raster;
+            }
+            if overflows {
+                clip = [clip[0].max(x0), clip[1], clip[2].min(x1), clip[3]];
+                if clip[2] <= clip[0] || clip[3] <= clip[1] {
+                    self.text.set_emit(crate::text::outline::Emit::Atlas);
+                    return None;
+                }
+            }
+        } else if let Some((tc, _, overflows)) = self.text_clip(i, (r, r_exact), sc, clip) {
+            if tc[2] <= tc[0] || tc[3] <= tc[1] {
+                self.text.set_emit(crate::text::outline::Emit::Atlas);
+                return None;
+            }
+            clip = tc;
+            shown = [shown[0].max(tc[1]), shown[1].min(tc[3])];
+            shown_x = [shown_x[0].max(tc[0]), shown_x[1].min(tc[2])];
+            text_fades = self.tree.nodes[i].text.as_ref().is_some_and(|sp| sp.truncate_fade) && overflows;
+        } else if let Some(tc) = self.truncate_clip(i, (r, r_exact), sc, clip) {
+            if tc[2] <= tc[0] || tc[3] <= tc[1] {
+                self.text.set_emit(crate::text::outline::Emit::Atlas);
+                return None;
+            }
+            clip = tc;
+            shown_x = [shown_x[0].max(tc[0]), shown_x[1].min(tc[2])];
+        }
+        let rest_origin = [origin[0] - off[0], origin[1] - off[1]];
+        let resting_image = snaps && cover.is_none() && ((scale_motion == ScaleMotion::Still && !gliding) || (moving_to_one && !pos_gliding)) && (tk - 1.0).abs() < 1e-5;
+        let mut leaf = TextLeaf {
+            i, text_start, s, srgb, now, r, o, color, tk, raster, scale_motion, gliding, resting_image, place_masks, direct,
+            ins, x0, x1, y0, y1, origin, rest_origin, still_origin, glide, off, clip, fade, shown, shown_x, text_fades,
+            input_caret, caret: None, selected_ink: None, rows: 0.0..0.0, inline_image_wake: None,
+        };
+        self.paint_block_and_line_fills(&leaf);
+        self.paint_text_field(&mut leaf);
+        {
+            let n = &self.tree.nodes[i];
+            let (Some(spec), Some(laid)) = (&n.text, &n.text_layout) else {
+                self.text.set_emit(crate::text::outline::Emit::Atlas);
+                return None;
+            };
+            leaf.rows = crate::runtime::text_fill::visible_text_rows(spec, rest_origin[1], shown, tk, raster, s);
+            if let crate::text::TextLayout::Paragraphs(p) = laid && p.waiting() {
+                self.paint.text_rows.insert(n.id, (leaf.rows.start, leaf.rows.end));
+            }
+        }
+        self.paint_text_decorations(&mut leaf, &link_fx);
+        self.paint_selectable_text(&mut leaf, sel_ranges, mark_ranges);
+        self.paint_text_glyphs(&leaf, &link_fx, glyph_count);
+        self.paint_text_carets(&leaf);
+        if let Some(at) = leaf.inline_image_wake {
+            self.wake_clock(now).arm_image_wake(&mut self.paint, &mut self.motion, at);
+        }
+        self.text.set_glyph_effect(None);
+        self.text.set_emit(crate::text::outline::Emit::Atlas);
+        Some(text_start)
+    }
+
+    fn paint_text_glyphs(&mut self, leaf: &TextLeaf, link_fx: &links::LinkFx, glyph_count: &mut usize) {
+        let &TextLeaf {
+            i, s, srgb, o, color, tk, raster, scale_motion, place_masks, direct, rest_origin, glide, clip, fade, shown, selected_ink, ..
+        } = leaf;
+        let n = &self.tree.nodes[i];
+        let (Some(spec), Some(laid)) = (&n.text, &n.text_layout) else { return };
+        let flow = laid.view();
+        let reveal = if spec.cold.advance_in.is_none() { self.motion.reveal_fade(n.id) } else { None };
+        let has_fx = spec.has_glyph_effects();
+        let text_grad = spec.cold.get().and_then(|c| c.text_gradient.as_deref()).filter(|g| !g.is_empty());
+        let has_grad = text_grad.is_some();
+        let grad_screen_box = text_grad.map(|_| {
+            let w = (leaf.x1 - leaf.x0).max(flow.full_width() * tk).max(1.0);
+            let h = (leaf.y1 - leaf.y0).max(text_height(spec, flow, s) * tk).max(1.0);
+            [leaf.x0 - leaf.off[0] + glide[0], leaf.y0 - leaf.off[1] + glide[1], w, h]
+        });
+        let fx_bleed_px = if has_fx { spec.effect_bleed_pt() * s } else { 0.0 };
+        let lands = self.motion.flights().iter().any(|f| f.lands(&n.path, n.key.as_deref()));
+        let packed_fade = crate::render::pack_fade(fade, clip, clip);
+        for piece in flow.pieces_in(leaf.rows.start, leaf.rows.end) {
+            let layout = piece.layout;
+            let spans_here = piece.spans(&spec.spans);
+            let drawn_spans = n.elided.map(|e| e.spans(&spans_here));
+            let spans = drawn_spans.as_deref().unwrap_or(&spans_here);
+            self.paint.glyph_scratch.clear();
+            self.text.set_glyph_inks(color, spans);
+            let origin = [rest_origin[0] + piece.x * tk, rest_origin[1] + piece.y * tk];
+            self.text.set_glide(glide);
+            let r_origin = match (scale_motion, leaf.still_origin) {
+                (ScaleMotion::Still, _) => origin,
+                (ScaleMotion::Moving, Some(so)) => [so[0] + piece.x * raster, so[1] + piece.y * raster],
+                _ => [0.0, 0.0],
+            };
+            let has_hl_fg = spec.cold.highlights.iter().any(|h| h.fg.is_some());
+            let mut copied = false;
+            let mut quads = None;
+            let em = spec.spans.iter().filter_map(|sp| sp.size).fold(spec.style.size.max(spec.style.line_px()), f32::max);
+            let band = if tk > 1e-4 {
+                let pad = 2.0 * em * s + fx_bleed_px + 2.0 / raster.max(1e-4);
+                (shown[0] - origin[1]) / tk - pad..(shown[1] - origin[1]) / tk + pad
+            } else {
+                f32::NEG_INFINITY..f32::INFINITY
+            };
+            let piece_lines = piece.line_range();
+            let (band_lo, band_hi) = band_line_range(layout, &band);
+            let vis_lines = band_lo.max(piece_lines.start)..band_hi.min(piece_lines.end);
+            let tabular = n.cold.get().and_then(|c| c.tabular_layout.as_deref());
+            if vis_lines.is_empty() && n.run_layout.is_none() && tabular.is_none() {
+                self.text.set_glide([0.0; 2]);
+                continue;
+            }
+            if has_grad {
+                self.paint.text_quads.remove(n.id, piece.index);
+            }
+            if has_fx {
+                self.paint.text_quads.remove(n.id, piece.index);
+                if !lands {
+                    let ep = effects::EffectPiece {
+                        node_id: n.id,
+                        piece: &piece,
+                        spec,
+                        run_layout: n.run_layout.as_deref(),
+                        tabular,
+                        origin,
+                        r_origin,
+                        band: band.clone(),
+                        lines: vis_lines.clone(),
+                        reveal,
+                    };
+                    effects::paint_text_effects(
+                        leaf,
+                        &ep,
+                        &mut self.text,
+                        &mut self.paint,
+                        &mut self.instances,
+                        &self.scene,
+                        tk / raster,
+                        glyph_count,
+                    );
+                    self.paint.glyph_scratch.clear();
+                }
+            }
+            let zoom = if let (Some(r), Some((_, at))) = (&n.run_layout, &spec.cold.advance_in)
+                && let Some(x) = r.x(*at)
+            {
+                let cell = [r_origin[0] - x * raster, r_origin[1]];
+                self.text.glyphs_in_scaled(r, *at, cell, raster, &mut self.paint.glyph_scratch);
+                if place_masks {
+                    let mut masks = Vec::new();
+                    self.text.set_emit(crate::text::outline::Emit::Atlas);
+                    self.text.glyphs_in_scaled(r, *at, cell, raster, &mut masks);
+                    self.text.set_emit(crate::text::outline::Emit::Outline);
+                }
+                tk / raster
+            } else {
+                let margin = (2.0 * em * s + 4.0).max(16.0);
+                let bytes = reveal.is_some() || !link_fx.is_empty() || has_hl_fg || selected_ink.is_some();
+                let secret = spec.redacted || n.input.as_ref().is_some_and(|inp| inp.edit.is_secure());
+                if secret {
+                    self.paint.text_quads.remove(n.id, piece.index);
+                }
+                let shared = piece.shared.or(laid.single());
+                let still = scale_motion == ScaleMotion::Still
+                    && glide == [0.0; 2]
+                    && !bytes
+                    && !place_masks
+                    && !has_fx
+                    && !has_grad
+                    && !lands;
+                let emit_key = self.text.emit_key();
+                if let Some(l) = shared.filter(|_| still && !direct && !secret)
+                    && let Some(layout_id) = self.text.layout_id(l)
+                {
+                    use std::hash::{Hash, Hasher};
+                    let band_key = (vis_lines.start, vis_lines.end);
+                    let mut h = rune_motion::Fx::default();
+                    (band_key, [tk, raster, s].map(f32::to_bits)).hash(&mut h);
+                    (premul(color, o, srgb).map(f32::to_bits), color.r.to_bits(), color.g.to_bits(), color.b.to_bits(), srgb, emit_key).hash(&mut h);
+                    tabular.map_or(0u64, crate::text::TabularGlyphs::value_id).hash(&mut h);
+                    spans.len().hash(&mut h);
+                    for sp in spans.iter() {
+                        (sp.start, sp.end, sp.color.map(|c| premul(c, o, srgb).map(f32::to_bits))).hash(&mut h);
+                    }
+                    let key = h.finish();
+                    let text_sys = &mut self.text;
+                    let instances = &mut self.instances;
+                    let paint = &mut self.paint;
+                    let (text_quads, keep, pages_scratch) = (&mut paint.text_quads, &mut paint.keep, &mut paint.pages_scratch);
+                    match text_quads.get(n.id, piece.index, layout_id, key, origin, clip, tk, raster) {
+                        Some(d) => {
+                            *glyph_count += d.emit_into(instances, &mut keep.cycles, clip, packed_fade);
+                            d.pages.iter().for_each(|&(page, texels)| text_sys.touch_quad(page, texels));
+                            copied = true;
+                            #[cfg(test)]
+                            {
+                                paint.quads_copied += 1;
+                            }
+                        }
+                        None => {
+                            let ltr_unindented = spec.cold.text_indent >= 0.0
+                                && !spec.cold.has_negative_line_layout()
+                                && !layout.is_rtl()
+                                && crate::runtime::commit::text_layout::line_alignment(spec) == parley::Alignment::Start;
+                            let lead = band_pen_lead(layout, band_key);
+                            quads = Some(((n.id, piece.index), layout_id, (key, margin, lead, ltr_unindented, em, emit_key), instances.len()));
+                            pages_scratch.clear();
+                        }
+                    }
+                }
+                if !copied {
+                    if let Some(tab) = tabular {
+                        self.text.glyphs_for_tabular(tab, r_origin, raster, bytes, band.clone(), &mut self.paint.glyph_scratch);
+                    } else {
+                        match shared.filter(|_| !direct && !secret) {
+                            Some(l) => self.text.glyphs_in_lines_cached(l, vis_lines.clone(), r_origin, raster, bytes, &mut self.paint.glyph_scratch),
+                            None => self.text.glyphs_in_lines(layout, vis_lines.clone(), r_origin, raster, bytes, &mut self.paint.glyph_scratch),
+                        }
+                    }
+                }
+                if place_masks && !secret {
+                    if let Some(tab) = tabular {
+                        let mut masks = Vec::new();
+                        self.text.set_emit(crate::text::outline::Emit::Atlas);
+                        self.text.glyphs_for_tabular(tab, r_origin, raster, bytes, band, &mut masks);
+                        self.text.set_emit(crate::text::outline::Emit::Outline);
+                    } else if let Some(layout) = shared {
+                        let mut masks = Vec::new();
+                        self.text.set_emit(crate::text::outline::Emit::Atlas);
+                        self.text.glyphs_in_lines_cached(layout, vis_lines, r_origin, raster, bytes, &mut masks);
+                        self.text.set_emit(crate::text::outline::Emit::Outline);
+                    }
+                }
+                tk / raster
+            };
+            self.text.set_glide([0.0; 2]);
+            let grad_sampler = text_grad.zip(grad_screen_box).and_then(|(grad, sb)| {
+                let grad_box = if zoom == 1.0 && origin == r_origin {
+                    sb
+                } else {
+                    let inv = 1.0 / zoom.max(1e-4);
+                    [(sb[0] - origin[0]) * inv + r_origin[0], (sb[1] - origin[1]) * inv + r_origin[1], sb[2] * inv, sb[3] * inv]
+                };
+                gradient::LinearSampler::new(grad, grad_box, srgb)
+            });
+            let base = premul(color, o, srgb);
+            let cacheable = quads.is_some() && !has_grad && self.paint.glyph_scratch.iter().all(|q| q.color == 0 && q.outline.is_none());
+            let mut any_culled = false;
+            let mut cull = [f32::INFINITY, f32::INFINITY, f32::NEG_INFINITY, f32::NEG_INFINITY];
+            let mut bounds = [f32::INFINITY, f32::INFINITY, f32::NEG_INFINITY, f32::NEG_INFINITY];
+            let inst_start = quads.map_or(0, |q| q.3);
+            for q in if lands { &[][..] } else { &self.paint.glyph_scratch[..] } {
+                let [x0, y0] = if zoom == 1.0 && origin == r_origin { [q.rect[0], q.rect[1]] } else {
+                    std::array::from_fn(|k| origin[k] + (q.rect[k] - r_origin[k]) * zoom)
+                };
+                let (x1, y1) = (x0 + q.rect[2] * zoom, y0 + q.rect[3] * zoom);
+                let out = y0 > clip[3] || y1 < clip[1] || x0 > clip[2] || x1 < clip[0];
+                self.paint.keep.cycles.glyph([x0, y0, x1, y1], !out);
+                if cacheable {
+                    let mut f = base;
+                    if q.ink > 0 && let Some(c) = spans.get(q.ink as usize - 1).and_then(|sp| sp.color) {
+                        f = premul(c, o, srgb);
+                    }
+                    let mut g = blend::glyph(q, f, clip, fade);
+                    g.params[3] = self.text.coverage_exponent(f);
+                    let g = zoom_glyph(g, origin, r_origin, zoom);
+                    cull = [cull[0].min(x1), cull[1].min(y1), cull[2].max(x0), cull[3].max(y0)];
+                    bounds = [bounds[0].min(x0), bounds[1].min(y0), bounds[2].max(x1), bounds[3].max(y1)];
+                    let (page, texels) = (q.atlas_page() as u16, (q.rect[2] * if q.lcd { 3.0 } else { 1.0 } * q.rect[3]) as u32);
+                    match self.paint.pages_scratch.iter_mut().find(|p| p.0 == page) {
+                        Some(p) => p.1 += texels,
+                        None => self.paint.pages_scratch.push((page, texels)),
+                    }
+                    if out {
+                        if !any_culled {
+                            any_culled = true;
+                            self.paint.quad_inst_scratch.clear();
+                            self.paint.quad_inst_scratch.extend_from_slice(&self.instances[inst_start..]);
+                        }
+                        self.paint.quad_inst_scratch.push(g);
+                    } else {
+                        if any_culled { self.paint.quad_inst_scratch.push(g); }
+                        self.instances.push(g);
+                        *glyph_count += 1;
+                    }
+                    continue;
+                }
+                if out { continue; }
+                let mut override_color: Option<[f32; 4]> = None;
+                if q.ink > 0 && let Some(c) = spans.get(q.ink as usize - 1).and_then(|sp| sp.color) {
+                    override_color = Some(premul(c, o, srgb));
+                }
+                let cbyte = piece.content(q.byte as usize);
+                if let Some((a, b, c)) = selected_ink && (a..b).contains(&cbyte) {
+                    override_color = Some(c);
+                }
+                if has_hl_fg
+                    && let Some(c) = spec.cold.highlights.iter().rev().find_map(|h| {
+                        let (a, b) = n.elided.map_or((h.start as usize, h.end as usize), |e| e.mark(h.start as usize, h.end as usize, false));
+                        (a..b).contains(&cbyte).then_some(h.fg).flatten()
+                    })
+                {
+                    override_color = Some(premul(c, o, srgb));
+                }
+                if !link_fx.is_empty() && let Some(c) = link_fx.glyph_color(cbyte as u32) {
+                    override_color = Some(premul(c, o, srgb));
+                }
+                let reveal_a = if let Some(fade_rev) = reveal {
+                    let a = fade_rev.alpha(cbyte as u32, self.scene.store().node_time(n.id));
+                    if a <= 0.0 { continue; }
+                    a
+                } else {
+                    1.0
+                };
+                if q.color == 0
+                    && override_color.is_none()
+                    && let Some(sampler) = &grad_sampler
+                {
+                    if let Some(inst) = gradient::emit_gradient_glyph(
+                        q,
+                        sampler,
+                        o * reveal_a,
+                        clip,
+                        fade,
+                        &self.text,
+                        &mut self.paint.gradient_glyphs,
+                        &mut self.images,
+                    ) {
+                        self.instances.push(zoom_glyph(inst, origin, r_origin, zoom));
+                        *glyph_count += 1;
+                    }
+                    continue;
+                }
+                let mut f = override_color.unwrap_or(base);
+                if reveal_a < 1.0 {
+                    f = f.map(|v| v * reveal_a);
+                }
+                self.instances.extend(glyph_or_image(q, &self.text, &mut self.images, f, clip, fade)
+                    .map(|g| zoom_glyph(g, origin, r_origin, zoom)));
+                *glyph_count += 1;
+            }
+            if let Some(((node, piece_index), layout_id, (key, margin, lead, ltr_unindented, em, emit_key), start)) = quads {
+                if cacheable {
+                    let max_em_px = if self.text.atlas.lcd { 128.0 } else { 384.0 };
+                    let complete = self.text.atlas.page_count() < 8
+                        && em * s * raster <= max_em_px
+                        && self.text.emit_key() == emit_key;
+                    let meta = quads::QuadMeta { key, origin, cull, bounds, margin, lead, ltr_unindented };
+                    let src = if any_culled { &self.paint.quad_inst_scratch[..] } else { &self.instances[start..] };
+                    self.paint.text_quads.insert(node, piece_index, layout_id, meta, complete, src, &self.paint.pages_scratch);
+                } else {
+                    self.paint.text_quads.remove(node, piece_index);
+                }
+            }
+        }
+    }
+}
+
+fn band_pen_lead(layout: &parley::Layout<crate::text::Ink>, (lo, hi): (usize, usize)) -> [f32; 2] {
+    let (mut min_x, mut min_y) = (0.0f32, 0.0f32);
+    for li in lo..hi {
+        let Some(line) = layout.get(li) else { continue };
+        for item in line.items() {
+            let parley::PositionedLayoutItem::GlyphRun(gr) = item else { continue };
+            if crate::text::is_hidden_size(gr.run().font_size()) { continue; }
+            let base = gr.baseline();
+            min_y = min_y.min(base - 0.5);
+            let mut rel = gr.offset();
+            for g in gr.glyphs() {
+                min_x = min_x.min(rel + g.x);
+                min_y = min_y.min(base + g.y - 0.5);
+                rel += g.advance;
+            }
+        }
+    }
+    [if min_x < 0.0 { -min_x + 1.0 / 256.0 } else { 0.0 }, (-min_y).max(0.0)]
+}

@@ -1,0 +1,203 @@
+name: CI
+
+# Entry point for every pull request check: lint.yml, test.yml and fresh-setup.yml run from here.
+on:
+  pull_request:
+    types: [opened, edited, reopened, synchronize]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  title:
+    name: Conventional title
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check the title
+        env:
+          TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          types='feat|fix|perf|refactor|docs|build|ci|chore|revert'
+          scopes='app|desktop|engine|api|mcp|setup|site|build|ci|docs|release|deps'
+          pattern="^(${types})(\((${scopes})\))?!?: [A-Za-z0-9\`].*[^.]$"
+          echo "Title: $TITLE"
+          if ! [[ "$TITLE" =~ $pattern ]]; then
+            echo "::error::The title must look like 'type(scope): summary', for example 'fix(app): keep the player bar on Stop'."
+            echo "Types: ${types//|/, }. Scopes (optional): ${scopes//|/, }."
+            echo "The summary has no full stop at the end. See CONTRIBUTING.md, 'Commit messages'."
+            exit 1
+          fi
+
+  history:
+    name: No merge commits
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - name: Check the commits
+        env:
+          GH_TOKEN: ${{ github.token }}
+          COMMITS: repos/${{ github.repository }}/pulls/${{ github.event.pull_request.number }}/commits
+        run: |
+          merges=$(gh api --paginate "$COMMITS" --jq '.[] | select(.parents | length > 1) | .sha')
+          if [ -n "$merges" ]; then
+            echo "::error::Merge commits in this branch: $(echo $merges). Rebase it onto master instead (git rebase origin/master)."
+            exit 1
+          fi
+
+  changes:
+    name: Changes
+    runs-on: ubuntu-latest
+    outputs:
+      python: ${{ steps.diff.outputs.python }}
+      engine: ${{ steps.diff.outputs.engine }}
+      setup: ${{ steps.diff.outputs.setup }}
+      rust: ${{ steps.diff.outputs.rust }}
+      paths: ${{ steps.diff.outputs.paths }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+
+      - name: Changed files
+        id: diff
+        run: |
+          files=$(git diff --name-only HEAD^1 HEAD)
+          echo "$files"
+          check() { if grep -qE "$2" <<< "$files"; then echo "$1=true" >> "$GITHUB_OUTPUT"; fi; }
+          check python '\.py$|^pyproject\.toml$|^\.github/workflows/lint\.yml$'
+          check engine '^(engine|tools/setup)/.*\.py$|^(pyproject\.toml|uv\.lock)$|^\.github/workflows/test\.yml$'
+          check setup '^tools/setup/|^scripts/build/stage_resources\.py$|^\.github/workflows/fresh-setup\.yml$'
+          check rust '^crates/|(^|/)(Cargo\.toml|Cargo\.lock|rustfmt\.toml)$|^\.github/workflows/(lint|test)\.yml$'
+          check paths '^tools/paths/|^crates/path-view/|^\.github/workflows/ci\.yml$'
+
+  lint:
+    name: Lint
+    needs: changes
+    uses: ./.github/workflows/lint.yml
+    with:
+      python: ${{ needs.changes.outputs.python == 'true' }}
+      rust: ${{ needs.changes.outputs.rust == 'true' }}
+
+  test:
+    name: Tests
+    needs: changes
+    uses: ./.github/workflows/test.yml
+    with:
+      rust: ${{ needs.changes.outputs.rust == 'true' }}
+      engine: ${{ needs.changes.outputs.engine == 'true' }}
+
+  setup:
+    name: Fresh setup
+    needs: changes
+    if: needs.changes.outputs.setup == 'true' || startsWith(github.head_ref, 'chore/release-')
+    uses: ./.github/workflows/fresh-setup.yml
+
+  paths:
+    name: Paths (${{ matrix.name }})
+    needs: changes
+    if: needs.changes.outputs.paths == 'true' || startsWith(github.head_ref, 'chore/release-')
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: Linux, os: ubuntu-26.04 }
+          - { name: macOS, os: macos-26 }
+          - { name: Windows Server 2022, os: windows-2022 }
+          - { name: Windows Server 2025, os: windows-2025 }
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.100.1
+
+      - uses: astral-sh/setup-uv@v10.3.3
+
+      - name: Build the Rust side
+        run: cargo build --locked -p mimvox-path-view
+        env:
+          RUSTFLAGS: ${{ runner.os == 'Windows' && '-C target-feature=+crt-static' || '' }}
+
+      - name: Ask the system
+        run: |
+          ask() {
+            for python in 3.10 3.11 3.12 3.13 3.14; do
+              uv run --no-project --python "$python" tools/paths/oracle.py --view target/debug/mimvox-path-view \
+                --recorded tools/paths/recorded --record now --out "oracle-$python-$1.json" "${@:2}" \
+                | tee -a oracle.txt || failed=1
+            done
+          }
+          failed=0
+          if [ "$RUNNER_OS" = Windows ]; then
+            MSYS_NO_PATHCONV=1 net use Z: '\\localhost\C$'
+            MSYS_NO_PATHCONV=1 net use Y: '\\LOCALHOST\c$'
+            mkdir /c/o
+          fi
+          ask as-it-is
+          if [ "$RUNNER_OS" = Linux ]; then
+            ask tmpfs --dir /dev/shm
+            ls now/linux-ext4-cased.json now/linux-tmpfs-cased.json
+          fi
+          if [ "$RUNNER_OS" = Windows ]; then
+            ask as-it-is-short --dir 'C:\o'
+            MSYS_NO_PATHCONV=1 reg add 'HKLM\SYSTEM\CurrentControlSet\Control\FileSystem' /v LongPathsEnabled /t REG_DWORD /d 0 /f
+            ask long-paths-off
+            ask long-paths-off-short --dir 'C:\o'
+            ask long-paths-off-root --dir 'C:\'
+            ls now/*-longpaths-on.json now/*-longpaths-off.json
+          fi
+          exit $failed
+
+      - name: A folder on a mapped drive is refused
+        if: always() && runner.os == 'Windows'
+        run: |
+          uv run --no-project --python 3.14 tools/paths/oracle.py --dir 'Z:\o' --out refused.json && exit 1
+          grep -F 'is not on a disk of this computer' refused.json
+
+      - name: Runs at once, and a run that is killed
+        if: always()
+        run: |
+          uv run --no-project --python 3.14 tools/paths/beside.py --view target/debug/mimvox-path-view \
+            --recorded tools/paths/recorded
+
+      - name: Nothing is left behind
+        if: always()
+        run: |
+          uv run --no-project --python 3.14 tools/paths/oracle.py --leftovers
+          if [ "$RUNNER_OS" = Linux ]; then
+            uv run --no-project --python 3.14 tools/paths/oracle.py --leftovers --dir /dev/shm
+          fi
+          if [ "$RUNNER_OS" = Windows ]; then
+            uv run --no-project --python 3.14 tools/paths/oracle.py --leftovers --dir 'C:\o'
+            uv run --no-project --python 3.14 tools/paths/oracle.py --leftovers --dir 'C:\'
+          fi
+
+      - name: What this system did
+        if: always()
+        run: |
+          { echo '```'; grep -v '^  [^ ]' oracle.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          for file in now/*.json; do
+            echo "::group::The record $file, for tools/paths/recorded"
+            cat "$file"
+            echo "::endgroup::"
+          done
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: paths-${{ matrix.os }}
+          path: |
+            oracle-*.json
+            now/*.json
+            target/debug/mimvox-path-view.exe

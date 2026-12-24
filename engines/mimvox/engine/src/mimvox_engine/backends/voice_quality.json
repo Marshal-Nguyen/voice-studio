@@ -1,0 +1,565 @@
+{
+  "speed": {"omnivoice": 7.8, "voxcpm": 1.1, "chatterbox": 2.8, "zonos": 13.7, "dots": 5.0, "qwen": 2.6},
+  "languages": {
+    "ar": {
+      "omnivoice": {"status": "good", "wrong_letters": 3.5, "meaning_kept": 95},
+      "voxcpm": {"status": "good", "wrong_letters": 4.8, "meaning_kept": 96},
+      "chatterbox": {"status": "fair", "wrong_letters": 6.3, "meaning_kept": 91},
+      "zonos": {"status": "fair", "wrong_letters": 6.6, "meaning_kept": 91},
+      "dots": {"status": "weak", "wrong_letters": 20.8, "meaning_kept": 61},
+      "qwen": {"status": "not_measured", "wrong_letters": null, "meaning_kept": null}
+    },
+    "as": {
+      "omnivoice": {"status": "good", "wrong_letters": 4.3, "meaning_kept": 99},
+      "voxcpm": {"status": "not_measured", "wrong_letters": null, "meaning_kept": null},
+      "chatterbox": {"status": "not_measured", "wrong_letters": null, "meaning_kept": null},
+      "zonos": {"status": "not_measured", "wrong_letters": null, "meaning_kept": null},
+      "dots": {"status": "fair", "wrong_letters": 10.0, "meaning_kept": 89},
+      "qwen": {"status": "not_measured", "wrong_letters": null, "meaning_kept": null}
+    },
+    "ba": {
+      "omnivoice": {"status": "good", "wrong_letters": 0.9, "meaning_kept": 99},
+      "voxcpm": {"status": "not_measured", "wrong_letters": null, "meaning_kept": null},
+      "chatterbox": {"status": "not_measured", "wrong_letters": null, "meaning_kept": null},
+      "zonos": {"status": "not_measured", "wrong_letters": null, "meaning_kept": null},
+      "dots": {"status": "weak", "wrong_letters": 10.9, "meaning_kept": 85},
+      "qwen": {"status": "not_measured", "wrong_letters": null, "meaning_kept": null}
+    },
+    "be": {
+      "omnivoice": {"status": "good", "wrong_letters": 0.8, "meaning_kept": 97},
+      "voxcpm": {"status": "not_measured", "wrong_letters": null, "meaning_kept": null},
+      "chatterbox": {"status": "not_measured", "wrong_letters": null, "meaning_kept": null},
+      "zonos": {"status": "not_measured", "wrong_letters": null, "meaning_kept": null},
+      "dots": {"status": "good", "wrong_letters": 2.4, "meaning_kept": 95},
+      "qwen": {"status": "not_measured", "wrong_letters": null, "meaning_kept": null}
+    },
+    "bg": {
+      "omnivoice": {"status": "good", "wrong_letters": 0.7, "meaning_kept": 99},
+      "voxcpm": {"status": "not_measured", "wrong_letters": null, "meaning_kept": null},
+      "chatterbox": {"status": "not_measured", "wrong_letters": null, "meaning_kept": null},
+      "zonos": {"status": "good", "wrong_letters": 1.3, "meaning_kept": 95},
+      "dots": {"status": "good", "wrong_letters": 1.3, "meaning_kept": 97},
+      "qwen": {"status": "not_measured", "wrong_letters": null, "meaning_kept": null}
+    },
+    "bn": {
+      "omnivoice": {"status": "good", "wrong_letters": 3.8, "meaning_kept": 100},
+      "voxcpm": {"status": "not_measured", "wrong_letters": null, "meaning_kept": null},
+      "chatterbox": {"status": "not_measured", "wrong_letters": null, "meaning_kept": null},
+      "zonos": {"status": "fair", "wrong_letters": 6.5, "meaning_kept": 96},
+      "dots": {"status": "fair", "wrong_letters": 6.8, "meaning_kept": 96},
+      "qwen": {"status": "not_measured", "wrong_letters": null, "meaning_kept": null}
+    },
+    "bs": {
+      "omnivoice": {"status": "good", "wrong_letters": 2.3, "meaning_kept": 97},
+      "voxcpm": {"status": "not_measured", "wrong_letters": null, "meaning_kept": null},
+      "chatterbox": {"status": "not_measured", "wrong_letters": null, "meaning_kept": null},
+      "zonos": {"status": "not_measured", "wrong_letters": null, "meaning_kept": null},
+      "dots": {"status": "good", "wrong_letters": 0.9, "meaning_kept": 99},
+      "qwen": {"status": "not_measured", "wrong_letters": null, "meaning_kept": null}
+    },
+    "ca": {
+      "omnivoice": {"status": "good", "wrong_letters": 0.8, "meaning_kept": 97},
+      "voxcpm": {"status": "not_measured", "wrong_letters": null, "meaning_kept": null},
+      "chatterbox": {"status": "not_measured", "wrong_letters": null, "meaning_kept": null},
+      "zonos": {"status": "not_measured", "wrong_letters": null, "meaning_kept": null},
+      "dots": {"status": "good", "wrong_letters": 3.5, "meaning_kept": 95},
+      "qwen": {"status": "not_measured", "wrong_letters": null, "meaning_kept": null}
+    },
+    "cs": {
+      "omnivoice": {"status": "good", "wrong_letters": 1.6, "meaning_kept": 95},
+      "voxcpm": {"status": "not_measured", "wrong_letters": null, "meaning_kept": null},
+      "chatterbox": {"status": "not_measured", "wrong_letters": null, "meaning_kept": null},
+      "zonos": {"status": "good", "wrong_letters": 1.6, "meaning_kept": 97},
+      "dots": {"status": "good", "wrong_letters": 3.9, "meaning_kept": 95},
+      "qwen": {"status": "not_measured", "wrong_letters": null, "meaning_kept": null}
+    },
+    "cy": {
+      "omnivoice": {"status": "good", "wrong_letters": 2.8, "meaning_kept": 93},
+      "voxcpm": {"status": "not_measured", "wrong_letters": null, "meaning_kept": null},
+      "chatterbox": {"status": "not_measured", "wrong_letters": null, "meaning_kept": null},
+      "zonos": {"status": "not_measured", "wrong_letters": null, "meaning_kept": null},
+      "dots": {"status": "weak", "wrong_letters": 10.1, "meaning_kept": 75},
+      "qwen": {"status": "not_measured", "wrong_letters": null, "meaning_kept": null}
+    },
+    "da": {
+      "omnivoice": {"status": "good", "wrong_letters": 3.0, "meaning_kept": 95},
+      "voxcpm": {"status": "fair", "wrong_letters": 5.3, "meaning_kept": 91},
+      "chatterbox": {"status": "good", "wrong_letters": 3.5, "meaning_kept": 94},
+      "zonos": {"status": "good", "wrong_letters": 4.0, "meaning_kept": 94},
+      "dots": {"status": "good", "wrong_letters": 4.2, "meaning_kept": 92},
+      "qwen": {"status": "not_measured", "wrong_letters": null, "meaning_kept": null}
+    },
+    "de": {
+      "omnivoice": {"status": "good", "wrong_letters": 0.7, "meaning_kept": 99},
+      "voxcpm": {"status": "good", "wrong_letters": 0.5, "meaning_kept": 100},
+      "chatterbox": {"status": "good", "wrong_letters": 1.4, "meaning_kept": 98},
+      "zonos": {"status": "good", "wrong_letters": 0.7, "meaning_kept": 99},
+      "dots": {"status": "good", "wrong_letters": 1.0, "meaning_kept": 99},
+      "qwen": {"status": "good", "wrong_letters": 0.4, "meaning_kept": 99}
+    },
+    "el": {
+      "omnivoice": {"status": "good", "wrong_letters": 2.6, "meaning_kept": 94},
+      "voxcpm": {"status": "good", "wrong_letters": 3.9, "meaning_kept": 96},
+      "chatterbox": {"status": "good", "wrong_letters": 3.8, "meaning_kept": 95},
+      "zonos": {"status": "good", "wrong_letters": 2.8, "meaning_kept": 98},
+      "dots": {"status": "good", "wrong_letters": 4.5, "meaning_kept": 93},
+      "qwen": {"status": "not_measured", "wrong_letters": null, "meaning_kept": null}
+    },
+    "en": {
+      "omnivoice": {"status": "good", "wrong_letters": 0.5, "meaning_kept": 98},
+      "voxcpm": {"status": "good", "wrong_letters": 0.7, "meaning_kept": 97},
+      "chatterbox": {"status": "good", "wrong_letters": 0.4, "meaning_kept": 98},
+      "zonos": {"status": "good", "wrong_letters": 0.6, "meaning_kept": 98},
+      "dots": {"status": "good", "wrong_letters": 0.6, "meaning_kept": 98},
+      "qwen": {"status": "good", "wrong_letters": 1.4, "meaning_kept": 96}
+    },
+    "es": {
+      "omnivoice": {"status": "good", "wrong_letters": 0.3, "meaning_kept": 99},
+      "voxcpm": {"status": "good", "wrong_letters": 0.3, "meaning_kept": 99},
+      "chatterbox": {"status": "good", "wrong_letters": 0.6, "meaning_kept": 99},
+      "zonos": {"status": "good", "wrong_letters": 0.4, "meaning_kept": 99},
+      "dots": {"status": "good", "wrong_letters": 0.6, "meaning_kept": 98},
+      "qwen": {"status": "good", "wrong_letters": 0.5, "meaning_kept": 99}
+    },
+    "et": {
+      "omnivoice": {"status": "good", "wrong_letters": 0.8, "meaning_kept": 94},
+      "voxcpm": {"status": "not_measured", "wrong_letters": null, "meaning_kept": null},
+      "chatterbox": {"status": "not_measured", "wrong_letters": null, "meaning_kept": null},
+      "zonos": {"status": "not_measured", "wrong_letters": null, "meaning_kept": null},
+      "dots": {"status": "good", "wrong_letters": 1.1, "meaning_kept": 97},
+      "qwen": {"status": "not_measured", "wrong_letters": null, "meaning_kept": null}
+    },
+    "eu": {
+      "omnivoice": {"status": "good", "wrong_letters": 2.7, "meaning_kept": 93},
+      "voxcpm": {"status": "not_measured", "wrong_letters": null, "meaning_kept": null},
+      "chatterbox": {"status": "not_measured", "wrong_letters": null, "meaning_kept": null},
+      "zonos": {"status": "not_measured", "wrong_letters": null, "meaning_kept": null},
+      "dots": {"status": "weak", "wrong_letters": 8.6, "meaning_kept": 73},
+      "qwen": {"status": "not_measured", "wrong_letters": null, "meaning_kept": null}
+    },
+    "fa": {
+      "omnivoice": {"status": "good", "wrong_letters": 2.9, "meaning_kept": 98},
+      "voxcpm": {"status": "not_measured", "wrong_letters": null, "meaning_kept": null},
+      "chatterbox": {"status": "not_measured", "wrong_letters": null, "meaning_kept": null},
+      "zonos": {"status": "not_measured", "wrong_letters": null, "meaning_kept": null},
+      "dots": {"status": "fair", "wrong_letters": 8.4, "meaning_kept": 88},
+      "qwen": {"status": "not_measured", "wrong_letters": null, "meaning_kept": null}
+    },
+    "fi": {
+      "omnivoice": {"status": "good", "wrong_letters": 1.0, "meaning_kept": 94},
+      "voxcpm": {"status": "good", "wrong_letters": 0.8, "meaning_kept": 97},
+      "chatterbox": {"status": "good", "wrong_letters": 1.5, "meaning_kept": 98},
+      "zonos": {"status": "good", "wrong_letters": 0.8, "meaning_kept": 98},
+      "dots": {"status": "good", "wrong_letters": 1.7, "meaning_kept": 99},
+      "qwen": {"status": "not_measured", "wrong_letters": null, "meaning_kept": null}
+    },
+    "fr": {
+      "omnivoice": {"status": "good", "wrong_letters": 0.9, "meaning_kept": 100},
+      "voxcpm": {"status": "good", "wrong_letters": 3.5, "meaning_kept": 97},
+      "chatterbox": {"status": "good", "wrong_letters": 1.4, "meaning_kept": 99},
+      "zonos": {"status": "good", "wrong_letters": 1.1, "meaning_kept": 98},
+      "dots": {"status": "good", "wrong_letters": 3.6, "meaning_kept": 97},
+      "qwen": {"status": "good", "wrong_letters": 1.0, "meaning_kept": 99}
+    },
+    "gl": {
+      "omnivoice": {"status": "good", "wrong_letters": 0.8, "meaning_kept": 98},
+      "voxcpm": {"status": "not_measured", "wrong_letters": null, "meaning_kept": null},
+      "chatterbox": {"status": "not_measured", "wrong_letters": null, "meaning_kept": null},
+      "zonos": {"status": "not_measured", "wrong_letters": null, "meaning_kept": null},
+      "dots": {"status": "good", "wrong_letters": 1.3, "meaning_kept": 97},
+      "qwen": {"status": "not_measured", "wrong_letters": null, "meaning_kept": null}
+    },
+    "gu": {
+      "omnivoice": {"status": "good", "wrong_letters": 2.9, "meaning_kept": 94},
+      "voxcpm": {"status": "not_measured", "wrong_letters": null, "meaning_kept": null},
+      "chatterbox": {"status": "not_measured", "wrong_letters": null, "meaning_kept": null},
+      "zonos": {"status": "fair", "wrong_letters": 6.8, "meaning_kept": 90},
+      "dots": {"status": "fair", "wrong_letters": 5.3, "meaning_kept": 89},
+      "qwen": {"status": "not_measured", "wrong_letters": null, "meaning_kept": null}
+    },
+    "he": {
+      "omnivoice": {"status": "weak", "wrong_letters": 14.6, "meaning_kept": 72},
+      "voxcpm": {"status": "fair", "wrong_letters": 9.9, "meaning_kept": 83},
+      "chatterbox": {"status": "weak", "wrong_letters": 34.5, "meaning_kept": 46},
+      "zonos": {"status": "weak", "wrong_letters": 10.6, "meaning_kept": 80},
+      "dots": {"status": "weak", "wrong_letters": 29.6, "meaning_kept": 52},
+      "qwen": {"status": "not_measured", "wrong_letters": null, "meaning_kept": null}
+    },
+    "hi": {
+      "omnivoice": {"status": "good", "wrong_letters": 2.8, "meaning_kept": 99},
+      "voxcpm": {"status": "good", "wrong_letters": 2.7, "meaning_kept": 100},
+      "chatterbox": {"status": "fair", "wrong_letters": 5.1, "meaning_kept": 99},
+      "zonos": {"status": "good", "wrong_letters": 4.1, "meaning_kept": 98},
+      "dots": {"status": "good", "wrong_letters": 3.1, "meaning_kept": 99},
+      "qwen": {"status": "not_measured", "wrong_letters": null, "meaning_kept": null}
+    },
+    "hr": {
+      "omnivoice": {"status": "good", "wrong_letters": 1.5, "meaning_kept": 98},
+      "voxcpm": {"status": "not_measured", "wrong_letters": null, "meaning_kept": null},
+      "chatterbox": {"status": "not_measured", "wrong_letters": null, "meaning_kept": null},
+      "zonos": {"status": "not_measured", "wrong_letters": null, "meaning_kept": null},
+      "dots": {"status": "good", "wrong_letters": 2.2, "meaning_kept": 98},
+      "qwen": {"status": "not_measured", "wrong_letters": null, "meaning_kept": null}
+    },
+    "hu": {
+      "omnivoice": {"status": "good", "wrong_letters": 1.3, "meaning_kept": 95},
+      "voxcpm": {"status": "not_measured", "wrong_letters": null, "meaning_kept": null},
+      "chatterbox": {"status": "not_measured", "wrong_letters": null, "meaning_kept": null},
+      "zonos": {"status": "good", "wrong_letters": 1.0, "meaning_kept": 93},
+      "dots": {"status": "fair", "wrong_letters": 3.1, "meaning_kept": 87},
+      "qwen": {"status": "not_measured", "wrong_letters": null, "meaning_kept": null}
+    },
+    "id": {
+      "omnivoice": {"status": "good", "wrong_letters": 0.8, "meaning_kept": 100},
+      "voxcpm": {"status": "good", "wrong_letters": 1.1, "meaning_kept": 99},
+      "chatterbox": {"status": "not_measured", "wrong_letters": null, "meaning_kept": null},
+      "zonos": {"status": "good", "wrong_letters": 0.8, "meaning_kept": 99},
+      "dots": {"status": "good", "wrong_letters": 1.3, "meaning_kept": 100},
+      "qwen": {"status": "not_measured", "wrong_letters": null, "meaning_kept": null}
+    },
+    "is": {
+      "omnivoice": {"status": "good", "wrong_letters": 3.6, "meaning_kept": 95},
+      "voxcpm": {"status": "not_measured", "wrong_letters": null, "meaning_kept": null},
+      "chatterbox": {"status": "not_measured", "wrong_letters": null, "meaning_kept": null},
+      "zonos": {"status": "not_measured", "wrong_letters": null, "meaning_kept": null},
+      "dots": {"status": "fair", "wrong_letters": 5.4, "meaning_kept": 93},
+      "qwen": {"status": "not_measured", "wrong_letters": null, "meaning_kept": null}
+    },
+    "it": {
+      "omnivoice": {"status": "good", "wrong_letters": 0.3, "meaning_kept": 99},
+      "voxcpm": {"status": "good", "wrong_letters": 1.6, "meaning_kept": 99},
+      "chatterbox": {"status": "good", "wrong_letters": 1.1, "meaning_kept": 98},
+      "zonos": {"status": "good", "wrong_letters": 0.4, "meaning_kept": 100},
+      "dots": {"status": "good", "wrong_letters": 0.5, "meaning_kept": 99},
+      "qwen": {"status": "good", "wrong_letters": 0.3, "meaning_kept": 100}
+    },
+    "ja": {
+      "omnivoice": {"status": "good", "wrong_letters": 1.1, "meaning_kept": 99},
+      "voxcpm": {"status": "good", "wrong_letters": 1.9, "meaning_kept": 95},
+      "chatterbox": {"status": "good", "wrong_letters": 1.4, "meaning_kept": 91},
+      "zonos": {"status": "good", "wrong_letters": 0.7, "meaning_kept": 99},
+      "dots": {"status": "fair", "wrong_letters": 5.4, "meaning_kept": 89},
+      "qwen": {"status": "good", "wrong_letters": 2.1, "meaning_kept": 93}
+    },
+    "ka": {
+      "omnivoice": {"status": "good", "wrong_letters": 0.9, "meaning_kept": 98},
+      "voxcpm": {"status": "not_measured", "wrong_letters": null, "meaning_kept": null},
+      "chatterbox": {"status": "not_measured", "wrong_letters": null, "meaning_kept": null},
+      "zonos": {"status": "weak", "wrong_letters": 14.8, "meaning_kept": 89},
+      "dots": {"status": "good", "wrong_letters": 3.6, "meaning_kept": 91},
+      "qwen": {"status": "not_measured", "wrong_letters": null, "meaning_kept": null}
+    },
+    "kk": {
+      "omnivoice": {"status": "good", "wrong_letters": 0.5, "meaning_kept": 95},
+      "voxcpm": {"status": "not_measured", "wrong_letters": null, "meaning_kept": null},
+      "chatterbox": {"status": "not_measured", "wrong_letters": null, "meaning_kept": null},
+      "zonos": {"status": "not_measured", "wrong_letters": null, "meaning_kept": null},
+      "dots": {"status": "good", "wrong_letters": 1.5, "meaning_kept": 94},
+      "qwen": {"status": "not_measured", "wrong_letters": null, "meaning_kept": null}
+    },
+    "km": {
+      "omnivoice": {"status": "weak", "wrong_letters": 11.4, "meaning_kept": 85},
+      "voxcpm": {"status": "fair", "wrong_letters": 7.0, "meaning_kept": 94},
+      "chatterbox": {"status": "not_measured", "wrong_letters": null, "meaning_kept": null},
+      "zonos": {"status": "not_measured", "wrong_letters": null, "meaning_kept": null},
+      "dots": {"status": "weak", "wrong_letters": 24.9, "meaning_kept": 64},
+      "qwen": {"status": "not_measured", "wrong_letters": null, "meaning_kept": null}
+    },
+    "kn": {
+      "omnivoice": {"status": "good", "wrong_letters": 1.2, "meaning_kept": 99},
+      "voxcpm": {"status": "not_measured", "wrong_letters": null, "meaning_kept": null},
+      "chatterbox": {"status": "not_measured", "wrong_letters": null, "meaning_kept": null},
+      "zonos": {"status": "good", "wrong_letters": 3.9, "meaning_kept": 93},
+      "dots": {"status": "good", "wrong_letters": 1.5, "meaning_kept": 96},
+      "qwen": {"status": "not_measured", "wrong_letters": null, "meaning_kept": null}
+    },
+    "ko": {
+      "omnivoice": {"status": "good", "wrong_letters": 0.3, "meaning_kept": 100},
+      "voxcpm": {"status": "good", "wrong_letters": 0.0, "meaning_kept": 100},
+      "chatterbox": {"status": "good", "wrong_letters": 2.2, "meaning_kept": 99},
+      "zonos": {"status": "good", "wrong_letters": 0.9, "meaning_kept": 99},
+      "dots": {"status": "fair", "wrong_letters": 4.9, "meaning_kept": 85},
+      "qwen": {"status": "good", "wrong_letters": 0.1, "meaning_kept": 100}
+    },
+    "lo": {
+      "omnivoice": {"status": "fair", "wrong_letters": 5.8, "meaning_kept": 93},
+      "voxcpm": {"status": "good", "wrong_letters": 4.9, "meaning_kept": 97},
+      "chatterbox": {"status": "not_measured", "wrong_letters": null, "meaning_kept": null},
+      "zonos": {"status": "not_measured", "wrong_letters": null, "meaning_kept": null},
+      "dots": {"status": "weak", "wrong_letters": 13.5, "meaning_kept": 88},
+      "qwen": {"status": "not_measured", "wrong_letters": null, "meaning_kept": null}
+    },
+    "lt": {
+      "omnivoice": {"status": "good", "wrong_letters": 1.6, "meaning_kept": 99},
+      "voxcpm": {"status": "not_measured", "wrong_letters": null, "meaning_kept": null},
+      "chatterbox": {"status": "not_measured", "wrong_letters": null, "meaning_kept": null},
+      "zonos": {"status": "not_measured", "wrong_letters": null, "meaning_kept": null},
+      "dots": {"status": "good", "wrong_letters": 2.7, "meaning_kept": 98},
+      "qwen": {"status": "not_measured", "wrong_letters": null, "meaning_kept": null}
+    },
+    "lv": {
+      "omnivoice": {"status": "good", "wrong_letters": 0.9, "meaning_kept": 98},
+      "voxcpm": {"status": "not_measured", "wrong_letters": null, "meaning_kept": null},
+      "chatterbox": {"status": "not_measured", "wrong_letters": null, "meaning_kept": null},
+      "zonos": {"status": "not_measured", "wrong_letters": null, "meaning_kept": null},
+      "dots": {"status": "good", "wrong_letters": 1.3, "meaning_kept": 96},
+      "qwen": {"status": "not_measured", "wrong_letters": null, "meaning_kept": null}
+    },
+    "mk": {
+      "omnivoice": {"status": "good", "wrong_letters": 0.4, "meaning_kept": 98},
+      "voxcpm": {"status": "not_measured", "wrong_letters": null, "meaning_kept": null},
+      "chatterbox": {"status": "not_measured", "wrong_letters": null, "meaning_kept": null},
+      "zonos": {"status": "not_measured", "wrong_letters": null, "meaning_kept": null},
+      "dots": {"status": "good", "wrong_letters": 0.8, "meaning_kept": 100},
+      "qwen": {"status": "not_measured", "wrong_letters": null, "meaning_kept": null}
+    },
+    "ml": {
+      "omnivoice": {"status": "good", "wrong_letters": 2.0, "meaning_kept": 99},
+      "voxcpm": {"status": "not_measured", "wrong_letters": null, "meaning_kept": null},
+      "chatterbox": {"status": "not_measured", "wrong_letters": null, "meaning_kept": null},
+      "zonos": {"status": "fair", "wrong_letters": 5.1, "meaning_kept": 93},
+      "dots": {"status": "good", "wrong_letters": 3.1, "meaning_kept": 94},
+      "qwen": {"status": "not_measured", "wrong_letters": null, "meaning_kept": null}
+    },
+    "mn": {
+      "omnivoice": {"status": "fair", "wrong_letters": 6.7, "meaning_kept": 88},
+      "voxcpm": {"status": "not_measured", "wrong_letters": null, "meaning_kept": null},
+      "chatterbox": {"status": "not_measured", "wrong_letters": null, "meaning_kept": null},
+      "zonos": {"status": "not_measured", "wrong_letters": null, "meaning_kept": null},
+      "dots": {"status": "weak", "wrong_letters": 11.9, "meaning_kept": 76},
+      "qwen": {"status": "not_measured", "wrong_letters": null, "meaning_kept": null}
+    },
+    "mr": {
+      "omnivoice": {"status": "good", "wrong_letters": 2.1, "meaning_kept": 91},
+      "voxcpm": {"status": "not_measured", "wrong_letters": null, "meaning_kept": null},
+      "chatterbox": {"status": "not_measured", "wrong_letters": null, "meaning_kept": null},
+      "zonos": {"status": "fair", "wrong_letters": 6.3, "meaning_kept": 85},
+      "dots": {"status": "good", "wrong_letters": 3.4, "meaning_kept": 95},
+      "qwen": {"status": "not_measured", "wrong_letters": null, "meaning_kept": null}
+    },
+    "ms": {
+      "omnivoice": {"status": "good", "wrong_letters": 0.8, "meaning_kept": 98},
+      "voxcpm": {"status": "good", "wrong_letters": 0.8, "meaning_kept": 98},
+      "chatterbox": {"status": "good", "wrong_letters": 1.1, "meaning_kept": 96},
+      "zonos": {"status": "good", "wrong_letters": 1.3, "meaning_kept": 96},
+      "dots": {"status": "good", "wrong_letters": 1.1, "meaning_kept": 97},
+      "qwen": {"status": "not_measured", "wrong_letters": null, "meaning_kept": null}
+    },
+    "mt": {
+      "omnivoice": {"status": "good", "wrong_letters": 1.4, "meaning_kept": 98},
+      "voxcpm": {"status": "not_measured", "wrong_letters": null, "meaning_kept": null},
+      "chatterbox": {"status": "not_measured", "wrong_letters": null, "meaning_kept": null},
+      "zonos": {"status": "not_measured", "wrong_letters": null, "meaning_kept": null},
+      "dots": {"status": "good", "wrong_letters": 1.5, "meaning_kept": 97},
+      "qwen": {"status": "not_measured", "wrong_letters": null, "meaning_kept": null}
+    },
+    "my": {
+      "omnivoice": {"status": "fair", "wrong_letters": 7.0, "meaning_kept": 88},
+      "voxcpm": {"status": "good", "wrong_letters": 3.9, "meaning_kept": 93},
+      "chatterbox": {"status": "not_measured", "wrong_letters": null, "meaning_kept": null},
+      "zonos": {"status": "not_measured", "wrong_letters": null, "meaning_kept": null},
+      "dots": {"status": "weak", "wrong_letters": 12.2, "meaning_kept": 74},
+      "qwen": {"status": "not_measured", "wrong_letters": null, "meaning_kept": null}
+    },
+    "ne": {
+      "omnivoice": {"status": "good", "wrong_letters": 2.0, "meaning_kept": 94},
+      "voxcpm": {"status": "not_measured", "wrong_letters": null, "meaning_kept": null},
+      "chatterbox": {"status": "not_measured", "wrong_letters": null, "meaning_kept": null},
+      "zonos": {"status": "not_measured", "wrong_letters": null, "meaning_kept": null},
+      "dots": {"status": "good", "wrong_letters": 3.1, "meaning_kept": 92},
+      "qwen": {"status": "not_measured", "wrong_letters": null, "meaning_kept": null}
+    },
+    "nl": {
+      "omnivoice": {"status": "good", "wrong_letters": 1.1, "meaning_kept": 100},
+      "voxcpm": {"status": "fair", "wrong_letters": 5.6, "meaning_kept": 95},
+      "chatterbox": {"status": "good", "wrong_letters": 1.3, "meaning_kept": 99},
+      "zonos": {"status": "good", "wrong_letters": 1.0, "meaning_kept": 100},
+      "dots": {"status": "good", "wrong_letters": 3.4, "meaning_kept": 99},
+      "qwen": {"status": "not_measured", "wrong_letters": null, "meaning_kept": null}
+    },
+    "no": {
+      "omnivoice": {"status": "good", "wrong_letters": 1.6, "meaning_kept": 97},
+      "voxcpm": {"status": "good", "wrong_letters": 1.9, "meaning_kept": 96},
+      "chatterbox": {"status": "fair", "wrong_letters": 5.7, "meaning_kept": 86},
+      "zonos": {"status": "good", "wrong_letters": 3.5, "meaning_kept": 94},
+      "dots": {"status": "good", "wrong_letters": 3.7, "meaning_kept": 96},
+      "qwen": {"status": "not_measured", "wrong_letters": null, "meaning_kept": null}
+    },
+    "or": {
+      "omnivoice": {"status": "good", "wrong_letters": 3.0, "meaning_kept": 92},
+      "voxcpm": {"status": "not_measured", "wrong_letters": null, "meaning_kept": null},
+      "chatterbox": {"status": "not_measured", "wrong_letters": null, "meaning_kept": null},
+      "zonos": {"status": "weak", "wrong_letters": 21.6, "meaning_kept": 80},
+      "dots": {"status": "fair", "wrong_letters": 6.1, "meaning_kept": 90},
+      "qwen": {"status": "not_measured", "wrong_letters": null, "meaning_kept": null}
+    },
+    "pa": {
+      "omnivoice": {"status": "good", "wrong_letters": 2.0, "meaning_kept": 100},
+      "voxcpm": {"status": "not_measured", "wrong_letters": null, "meaning_kept": null},
+      "chatterbox": {"status": "not_measured", "wrong_letters": null, "meaning_kept": null},
+      "zonos": {"status": "fair", "wrong_letters": 9.0, "meaning_kept": 93},
+      "dots": {"status": "good", "wrong_letters": 2.3, "meaning_kept": 99},
+      "qwen": {"status": "not_measured", "wrong_letters": null, "meaning_kept": null}
+    },
+    "pl": {
+      "omnivoice": {"status": "good", "wrong_letters": 0.8, "meaning_kept": 100},
+      "voxcpm": {"status": "good", "wrong_letters": 3.0, "meaning_kept": 98},
+      "chatterbox": {"status": "good", "wrong_letters": 1.2, "meaning_kept": 100},
+      "zonos": {"status": "good", "wrong_letters": 1.1, "meaning_kept": 100},
+      "dots": {"status": "good", "wrong_letters": 2.2, "meaning_kept": 99},
+      "qwen": {"status": "not_measured", "wrong_letters": null, "meaning_kept": null}
+    },
+    "pt": {
+      "omnivoice": {"status": "good", "wrong_letters": 0.3, "meaning_kept": 99},
+      "voxcpm": {"status": "good", "wrong_letters": 0.7, "meaning_kept": 98},
+      "chatterbox": {"status": "good", "wrong_letters": 0.9, "meaning_kept": 98},
+      "zonos": {"status": "good", "wrong_letters": 0.2, "meaning_kept": 99},
+      "dots": {"status": "good", "wrong_letters": 2.6, "meaning_kept": 95},
+      "qwen": {"status": "good", "wrong_letters": 1.4, "meaning_kept": 99}
+    },
+    "ro": {
+      "omnivoice": {"status": "good", "wrong_letters": 0.5, "meaning_kept": 100},
+      "voxcpm": {"status": "not_measured", "wrong_letters": null, "meaning_kept": null},
+      "chatterbox": {"status": "not_measured", "wrong_letters": null, "meaning_kept": null},
+      "zonos": {"status": "good", "wrong_letters": 1.2, "meaning_kept": 98},
+      "dots": {"status": "good", "wrong_letters": 1.6, "meaning_kept": 96},
+      "qwen": {"status": "not_measured", "wrong_letters": null, "meaning_kept": null}
+    },
+    "ru": {
+      "omnivoice": {"status": "good", "wrong_letters": 0.8, "meaning_kept": 99},
+      "voxcpm": {"status": "good", "wrong_letters": 1.5, "meaning_kept": 99},
+      "chatterbox": {"status": "good", "wrong_letters": 3.0, "meaning_kept": 95},
+      "zonos": {"status": "good", "wrong_letters": 1.4, "meaning_kept": 95},
+      "dots": {"status": "good", "wrong_letters": 3.6, "meaning_kept": 98},
+      "qwen": {"status": "good", "wrong_letters": 1.7, "meaning_kept": 98}
+    },
+    "sk": {
+      "omnivoice": {"status": "good", "wrong_letters": 0.7, "meaning_kept": 99},
+      "voxcpm": {"status": "not_measured", "wrong_letters": null, "meaning_kept": null},
+      "chatterbox": {"status": "not_measured", "wrong_letters": null, "meaning_kept": null},
+      "zonos": {"status": "good", "wrong_letters": 2.5, "meaning_kept": 93},
+      "dots": {"status": "good", "wrong_letters": 1.2, "meaning_kept": 96},
+      "qwen": {"status": "not_measured", "wrong_letters": null, "meaning_kept": null}
+    },
+    "sl": {
+      "omnivoice": {"status": "good", "wrong_letters": 1.1, "meaning_kept": 96},
+      "voxcpm": {"status": "not_measured", "wrong_letters": null, "meaning_kept": null},
+      "chatterbox": {"status": "not_measured", "wrong_letters": null, "meaning_kept": null},
+      "zonos": {"status": "not_measured", "wrong_letters": null, "meaning_kept": null},
+      "dots": {"status": "good", "wrong_letters": 2.0, "meaning_kept": 97},
+      "qwen": {"status": "not_measured", "wrong_letters": null, "meaning_kept": null}
+    },
+    "sr": {
+      "omnivoice": {"status": "good", "wrong_letters": 0.8, "meaning_kept": 98},
+      "voxcpm": {"status": "not_measured", "wrong_letters": null, "meaning_kept": null},
+      "chatterbox": {"status": "not_measured", "wrong_letters": null, "meaning_kept": null},
+      "zonos": {"status": "not_measured", "wrong_letters": null, "meaning_kept": null},
+      "dots": {"status": "good", "wrong_letters": 2.0, "meaning_kept": 95},
+      "qwen": {"status": "not_measured", "wrong_letters": null, "meaning_kept": null}
+    },
+    "sv": {
+      "omnivoice": {"status": "good", "wrong_letters": 1.9, "meaning_kept": 97},
+      "voxcpm": {"status": "good", "wrong_letters": 2.6, "meaning_kept": 94},
+      "chatterbox": {"status": "good", "wrong_letters": 3.2, "meaning_kept": 95},
+      "zonos": {"status": "good", "wrong_letters": 2.9, "meaning_kept": 95},
+      "dots": {"status": "good", "wrong_letters": 2.9, "meaning_kept": 94},
+      "qwen": {"status": "not_measured", "wrong_letters": null, "meaning_kept": null}
+    },
+    "sw": {
+      "omnivoice": {"status": "good", "wrong_letters": 0.8, "meaning_kept": 97},
+      "voxcpm": {"status": "fair", "wrong_letters": 9.2, "meaning_kept": 83},
+      "chatterbox": {"status": "good", "wrong_letters": 1.0, "meaning_kept": 94},
+      "zonos": {"status": "not_measured", "wrong_letters": null, "meaning_kept": null},
+      "dots": {"status": "good", "wrong_letters": 1.5, "meaning_kept": 92},
+      "qwen": {"status": "not_measured", "wrong_letters": null, "meaning_kept": null}
+    },
+    "ta": {
+      "omnivoice": {"status": "good", "wrong_letters": 3.1, "meaning_kept": 96},
+      "voxcpm": {"status": "not_measured", "wrong_letters": null, "meaning_kept": null},
+      "chatterbox": {"status": "not_measured", "wrong_letters": null, "meaning_kept": null},
+      "zonos": {"status": "good", "wrong_letters": 3.9, "meaning_kept": 92},
+      "dots": {"status": "good", "wrong_letters": 4.5, "meaning_kept": 92},
+      "qwen": {"status": "not_measured", "wrong_letters": null, "meaning_kept": null}
+    },
+    "te": {
+      "omnivoice": {"status": "good", "wrong_letters": 3.2, "meaning_kept": 93},
+      "voxcpm": {"status": "not_measured", "wrong_letters": null, "meaning_kept": null},
+      "chatterbox": {"status": "not_measured", "wrong_letters": null, "meaning_kept": null},
+      "zonos": {"status": "good", "wrong_letters": 4.2, "meaning_kept": 92},
+      "dots": {"status": "fair", "wrong_letters": 5.8, "meaning_kept": 91},
+      "qwen": {"status": "not_measured", "wrong_letters": null, "meaning_kept": null}
+    },
+    "th": {
+      "omnivoice": {"status": "good", "wrong_letters": 3.9, "meaning_kept": 92},
+      "voxcpm": {"status": "good", "wrong_letters": 4.5, "meaning_kept": 96},
+      "chatterbox": {"status": "not_measured", "wrong_letters": null, "meaning_kept": null},
+      "zonos": {"status": "fair", "wrong_letters": 7.4, "meaning_kept": 89},
+      "dots": {"status": "weak", "wrong_letters": 10.2, "meaning_kept": 80},
+      "qwen": {"status": "not_measured", "wrong_letters": null, "meaning_kept": null}
+    },
+    "tl": {
+      "omnivoice": {"status": "good", "wrong_letters": 1.0, "meaning_kept": 97},
+      "voxcpm": {"status": "good", "wrong_letters": 0.7, "meaning_kept": 100},
+      "chatterbox": {"status": "not_measured", "wrong_letters": null, "meaning_kept": null},
+      "zonos": {"status": "good", "wrong_letters": 1.5, "meaning_kept": 93},
+      "dots": {"status": "good", "wrong_letters": 4.9, "meaning_kept": 90},
+      "qwen": {"status": "not_measured", "wrong_letters": null, "meaning_kept": null}
+    },
+    "tr": {
+      "omnivoice": {"status": "good", "wrong_letters": 1.5, "meaning_kept": 99},
+      "voxcpm": {"status": "good", "wrong_letters": 3.0, "meaning_kept": 95},
+      "chatterbox": {"status": "good", "wrong_letters": 2.3, "meaning_kept": 96},
+      "zonos": {"status": "good", "wrong_letters": 1.3, "meaning_kept": 98},
+      "dots": {"status": "fair", "wrong_letters": 5.8, "meaning_kept": 88},
+      "qwen": {"status": "not_measured", "wrong_letters": null, "meaning_kept": null}
+    },
+    "uk": {
+      "omnivoice": {"status": "good", "wrong_letters": 0.5, "meaning_kept": 100},
+      "voxcpm": {"status": "not_measured", "wrong_letters": null, "meaning_kept": null},
+      "chatterbox": {"status": "not_measured", "wrong_letters": null, "meaning_kept": null},
+      "zonos": {"status": "good", "wrong_letters": 1.7, "meaning_kept": 95},
+      "dots": {"status": "good", "wrong_letters": 2.0, "meaning_kept": 96},
+      "qwen": {"status": "not_measured", "wrong_letters": null, "meaning_kept": null}
+    },
+    "ur": {
+      "omnivoice": {"status": "good", "wrong_letters": 3.5, "meaning_kept": 92},
+      "voxcpm": {"status": "not_measured", "wrong_letters": null, "meaning_kept": null},
+      "chatterbox": {"status": "not_measured", "wrong_letters": null, "meaning_kept": null},
+      "zonos": {"status": "fair", "wrong_letters": 8.0, "meaning_kept": 85},
+      "dots": {"status": "fair", "wrong_letters": 6.7, "meaning_kept": 86},
+      "qwen": {"status": "not_measured", "wrong_letters": null, "meaning_kept": null}
+    },
+    "uz": {
+      "omnivoice": {"status": "good", "wrong_letters": 3.6, "meaning_kept": 93},
+      "voxcpm": {"status": "not_measured", "wrong_letters": null, "meaning_kept": null},
+      "chatterbox": {"status": "not_measured", "wrong_letters": null, "meaning_kept": null},
+      "zonos": {"status": "not_measured", "wrong_letters": null, "meaning_kept": null},
+      "dots": {"status": "good", "wrong_letters": 3.4, "meaning_kept": 93},
+      "qwen": {"status": "not_measured", "wrong_letters": null, "meaning_kept": null}
+    },
+    "vi": {
+      "omnivoice": {"status": "good", "wrong_letters": 0.4, "meaning_kept": 98},
+      "voxcpm": {"status": "good", "wrong_letters": 0.2, "meaning_kept": 100},
+      "chatterbox": {"status": "not_measured", "wrong_letters": null, "meaning_kept": null},
+      "zonos": {"status": "good", "wrong_letters": 1.2, "meaning_kept": 98},
+      "dots": {"status": "good", "wrong_letters": 3.7, "meaning_kept": 92},
+      "qwen": {"status": "not_measured", "wrong_letters": null, "meaning_kept": null}
+    },
+    "yue": {
+      "omnivoice": {"status": "fair", "wrong_letters": 6.2, "meaning_kept": 93},
+      "voxcpm": {"status": "not_measured", "wrong_letters": null, "meaning_kept": null},
+      "chatterbox": {"status": "not_measured", "wrong_letters": null, "meaning_kept": null},
+      "zonos": {"status": "not_measured", "wrong_letters": null, "meaning_kept": null},
+      "dots": {"status": "fair", "wrong_letters": 9.4, "meaning_kept": 89},
+      "qwen": {"status": "not_measured", "wrong_letters": null, "meaning_kept": null}
+    },
+    "zh": {
+      "omnivoice": {"status": "good", "wrong_letters": 0.2, "meaning_kept": 100},
+      "voxcpm": {"status": "good", "wrong_letters": 1.2, "meaning_kept": 99},
+      "chatterbox": {"status": "good", "wrong_letters": 1.2, "meaning_kept": 99},
+      "zonos": {"status": "good", "wrong_letters": 0.4, "meaning_kept": 98},
+      "dots": {"status": "good", "wrong_letters": 0.6, "meaning_kept": 99},
+      "qwen": {"status": "good", "wrong_letters": 0.8, "meaning_kept": 98}
+    }
+  }
+}

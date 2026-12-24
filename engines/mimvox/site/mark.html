@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Your Mimvox mark: show that a recording is from you</title>
+<meta name="description" content="Speech made in Mimvox's Commercial mode carries your licence number in the sound. What to do when somebody re-uploads your video, sells your audiobook or disputes your work.">
+<meta name="color-scheme" content="dark">
+<link rel="icon" href="icon.png">
+<link rel="canonical" href="https://hevlich.com/mimvox/mark">
+<style>
+:root{--bg:#070c13;--panel:rgba(22,34,52,.55);--rim:rgba(156,210,255,.16);--ink:#eef3f9;--dim:#afbbcb;--accent:#9cd2ff;--on-accent:#08111b}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:radial-gradient(900px 500px at 15% -5%,rgba(79,163,245,.18),transparent 60%),radial-gradient(800px 600px at 95% 10%,rgba(64,160,170,.12),transparent 60%),linear-gradient(#0b131f,#070c13) fixed;color:var(--ink);font:16px/1.6 system-ui,-apple-system,"Segoe UI","Noto Sans",Ubuntu,Roboto,sans-serif;overflow-wrap:break-word}
+main{max-width:920px;margin:0 auto;padding:48px 20px 80px}
+h1{font-size:clamp(30px,5vw,44px);line-height:1.1;margin:0 0 14px;text-wrap:balance}
+h2{font-size:22px;margin:0 0 10px}
+p{margin:0 0 12px}
+section>:last-child{margin-bottom:0}
+.lede{color:var(--dim);font-size:19px;max-width:60ch}
+section{margin:32px 0}
+.card p,.card li{text-align:justify;hyphens:auto}
+.card{background:var(--panel);border:1px solid var(--rim);border-radius:22px;padding:24px 26px}
+ul{margin:0 0 12px;padding-left:1.1em}li{margin-bottom:8px}
+.plain{border-left:3px solid var(--accent);padding:4px 0 4px 16px;margin:28px 0;color:var(--dim)}
+.buy{display:inline-block;margin:10px 0;padding:13px 26px;border-radius:999px;background:linear-gradient(#aedaff,#5faaf0);color:#08111b;box-shadow:0 10px 40px rgba(79,163,245,.4),inset 0 1px 0 rgba(255,255,255,.5);font-weight:650;font-size:18px;text-decoration:none;border:0;font-family:inherit;cursor:pointer}
+.buy:hover{filter:brightness(1.1)}
+small{color:var(--dim)}
+a{color:var(--accent)}
+a:focus-visible{outline:3px solid var(--ink);outline-offset:3px;border-radius:4px}
+.buy:focus-visible{border-radius:999px}
+.flow{display:block;width:100%;height:auto;margin:28px 0 8px}
+.guide,.steps,.cases{display:grid;grid-template-columns:repeat(2,1fr);gap:16px;padding:0;list-style:none}
+.guide{margin:16px 0 0}.steps{margin:16px 0 0}.cases{margin:0}
+.guide li,.steps li,.cases li{background:var(--panel);border:1px solid var(--rim);border-radius:16px;padding:18px 20px;margin:0}
+.guide li{display:flex;flex-direction:column;gap:14px}
+.shot{display:block;width:100%;height:190px;border-radius:10px;background:rgba(0,0,0,.28)}
+.guide p,.steps li{position:relative;margin:0;padding-left:42px;color:var(--dim);font-size:15.5px;min-height:30px}
+.guide p{margin:auto 0;display:flow-root}
+.steps li{padding:18px 20px 18px 62px}
+.guide strong{color:var(--ink)}
+.n{position:absolute;left:0;top:50%;transform:translateY(-50%);display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--accent);color:var(--on-accent);font-weight:700;font-size:16px}
+.steps .n{left:20px}
+.steps b{display:block;color:var(--ink);margin-bottom:2px;font-size:16px}
+.note{color:var(--dim);font-size:15px;margin-top:16px}
+.cases b{display:block;margin-bottom:4px}.cases span{color:var(--dim)}
+@media(max-width:640px){.steps,.cases,.guide{grid-template-columns:1fr}}
+header.top{position:sticky;top:0;z-index:5;backdrop-filter:blur(14px);background:rgba(7,12,19,.6);border-bottom:1px solid var(--rim)}
+header.top .wrap{display:flex;align-items:center;gap:24px;height:64px;max-width:1080px;margin:0 auto;padding:0 24px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:19px;color:var(--ink);text-decoration:none}
+.brand img{width:32px;height:32px;border-radius:8px}
+nav{margin-left:auto;display:flex;gap:22px;font-size:15px}
+nav a{color:var(--dim);white-space:nowrap;text-decoration:none}
+nav a:hover{color:var(--ink)}
+.hero{text-align:center;padding:16px 0 8px}
+.hero img{width:96px;height:96px;filter:drop-shadow(0 12px 40px rgba(79,163,245,.35))}
+.hero h1{margin:20px 0 16px;letter-spacing:-.02em}
+.hero .lede{max-width:720px;margin:0 auto}
+footer{border-top:1px solid var(--rim);padding:32px 0 48px;color:var(--dim);font-size:14px}
+footer .wrap{display:flex;flex-wrap:wrap;gap:18px;max-width:1080px;margin:0 auto;padding:0 24px}
+footer a{text-decoration:none}
+a{text-decoration:none}a:hover{text-decoration:underline}
+.go:hover,.buy:hover,.brand:hover,nav a:hover{text-decoration:none}
+.go:hover,.buy:hover{filter:brightness(1.06)}
+@media(max-width:700px){nav{display:none}.card p,.card li{text-align:left}}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="./"><img src="icon.png" alt="">Mimvox</a>
+    <nav>
+      <a href="./">The app</a>
+      <a href="https://hevlich.com/mimvox/commercial">Commercial licence</a>
+      <a href="https://github.com/tarpetos/mimvox">GitHub</a>
+      <a href="https://discord.gg/Vkcd8dRpQe">Discord</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <div class="hero">
+    <img src="icon.png" alt="Mimvox">
+    <h1>Your mark: show that a recording is from you</h1>
+    <p class="lede">Everything you make in Mimvox's Commercial mode carries your licence number inside the sound. When a copy turns up somewhere else, the number is still in it.</p>
+  </div>
+
+<svg class="flow" viewBox="0 0 880 210" role="img" aria-labelledby="flow-t flow-d" xmlns="http://www.w3.org/2000/svg">
+<title id="flow-t">How the mark travels with a recording</title>
+<desc id="flow-d">Your recording carries the number MVX-0427193 in its sound. A copy made as MP3 or uploaded to YouTube still carries it. Check a file in Mimvox reads the number from the copy.</desc>
+<g font-family="system-ui,-apple-system,Segoe UI,sans-serif">
+<rect x="1" y="30" width="250" height="150" rx="14" fill="#0e2038" stroke="#1d3654"/>
+<text x="126" y="60" text-anchor="middle" fill="#9db2c9" font-size="14">Your recording</text>
+<rect x="34" y="100.1" width="3.5" height="15.7" rx="1.75" fill="#3f9be0" opacity="1"/><rect x="41" y="103.0" width="3.5" height="10.0" rx="1.75" fill="#3f9be0" opacity="1"/><rect x="48" y="97.7" width="3.5" height="20.6" rx="1.75" fill="#3f9be0" opacity="1"/><rect x="55" y="104.3" width="3.5" height="7.4" rx="1.75" fill="#3f9be0" opacity="1"/><rect x="62" y="101.0" width="3.5" height="14.0" rx="1.75" fill="#3f9be0" opacity="1"/><rect x="69" y="101.6" width="3.5" height="12.9" rx="1.75" fill="#3f9be0" opacity="1"/><rect x="76" y="104.3" width="3.5" height="7.3" rx="1.75" fill="#3f9be0" opacity="1"/><rect x="83" y="98.3" width="3.5" height="19.3" rx="1.75" fill="#3f9be0" opacity="1"/><rect x="90" y="104.4" width="3.5" height="7.1" rx="1.75" fill="#3f9be0" opacity="1"/><rect x="97" y="98.5" width="3.5" height="19.0" rx="1.75" fill="#3f9be0" opacity="1"/><rect x="104" y="104.1" width="3.5" height="7.8" rx="1.75" fill="#3f9be0" opacity="1"/><rect x="111" y="104.0" width="3.5" height="8.0" rx="1.75" fill="#3f9be0" opacity="1"/><rect x="118" y="101.0" width="3.5" height="14.0" rx="1.75" fill="#3f9be0" opacity="1"/><rect x="125" y="98.8" width="3.5" height="18.4" rx="1.75" fill="#3f9be0" opacity="1"/><rect x="132" y="103.8" width="3.5" height="8.3" rx="1.75" fill="#3f9be0" opacity="1"/><rect x="139" y="102.5" width="3.5" height="11.0" rx="1.75" fill="#3f9be0" opacity="1"/><rect x="146" y="96.8" width="3.5" height="22.5" rx="1.75" fill="#3f9be0" opacity="1"/><rect x="153" y="90.8" width="3.5" height="34.4" rx="1.75" fill="#3f9be0" opacity="1"/><rect x="160" y="96.3" width="3.5" height="23.3" rx="1.75" fill="#3f9be0" opacity="1"/><rect x="167" y="99.8" width="3.5" height="16.4" rx="1.75" fill="#3f9be0" opacity="1"/><rect x="174" y="94.0" width="3.5" height="28.0" rx="1.75" fill="#3f9be0" opacity="1"/><rect x="181" y="104.6" width="3.5" height="6.9" rx="1.75" fill="#3f9be0" opacity="1"/><rect x="188" y="98.6" width="3.5" height="18.9" rx="1.75" fill="#3f9be0" opacity="1"/><rect x="195" y="102.3" width="3.5" height="11.4" rx="1.75" fill="#3f9be0" opacity="1"/><rect x="202" y="103.4" width="3.5" height="9.2" rx="1.75" fill="#3f9be0" opacity="1"/><rect x="209" y="103.5" width="3.5" height="9.1" rx="1.75" fill="#3f9be0" opacity="1"/><rect x="216" y="100.4" width="3.5" height="15.3" rx="1.75" fill="#3f9be0" opacity="1"/>
+<rect x="66" y="140" width="120" height="26" rx="13" fill="#3f9be0"/>
+<text x="126" y="158" text-anchor="middle" fill="#081426" font-size="14" font-weight="650">MVX-0427193</text>
+<path d="M262 105h44m-9-8 9 8-9 8" fill="none" stroke="#9db2c9" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="316" y="30" width="250" height="150" rx="14" fill="#0e2038" stroke="#1d3654" stroke-dasharray="5 5"/>
+<text x="441" y="60" text-anchor="middle" fill="#9db2c9" font-size="14">A copy somewhere else</text>
+<rect x="349" y="92.8" width="3.5" height="30.5" rx="1.75" fill="#3f9be0" opacity="0.55"/><rect x="356" y="102.6" width="3.5" height="10.7" rx="1.75" fill="#3f9be0" opacity="0.55"/><rect x="363" y="98.5" width="3.5" height="19.1" rx="1.75" fill="#3f9be0" opacity="0.55"/><rect x="370" y="99.0" width="3.5" height="18.0" rx="1.75" fill="#3f9be0" opacity="0.55"/><rect x="377" y="102.2" width="3.5" height="11.6" rx="1.75" fill="#3f9be0" opacity="0.55"/><rect x="384" y="99.9" width="3.5" height="16.3" rx="1.75" fill="#3f9be0" opacity="0.55"/><rect x="391" y="104.3" width="3.5" height="7.4" rx="1.75" fill="#3f9be0" opacity="0.55"/><rect x="398" y="104.2" width="3.5" height="7.6" rx="1.75" fill="#3f9be0" opacity="0.55"/><rect x="405" y="101.9" width="3.5" height="12.2" rx="1.75" fill="#3f9be0" opacity="0.55"/><rect x="412" y="94.8" width="3.5" height="26.4" rx="1.75" fill="#3f9be0" opacity="0.55"/><rect x="419" y="99.4" width="3.5" height="17.2" rx="1.75" fill="#3f9be0" opacity="0.55"/><rect x="426" y="101.5" width="3.5" height="13.1" rx="1.75" fill="#3f9be0" opacity="0.55"/><rect x="433" y="99.5" width="3.5" height="17.0" rx="1.75" fill="#3f9be0" opacity="0.55"/><rect x="440" y="101.6" width="3.5" height="12.8" rx="1.75" fill="#3f9be0" opacity="0.55"/><rect x="447" y="102.2" width="3.5" height="11.6" rx="1.75" fill="#3f9be0" opacity="0.55"/><rect x="454" y="96.1" width="3.5" height="23.9" rx="1.75" fill="#3f9be0" opacity="0.55"/><rect x="461" y="95.8" width="3.5" height="24.3" rx="1.75" fill="#3f9be0" opacity="0.55"/><rect x="468" y="101.3" width="3.5" height="13.3" rx="1.75" fill="#3f9be0" opacity="0.55"/><rect x="475" y="96.4" width="3.5" height="23.2" rx="1.75" fill="#3f9be0" opacity="0.55"/><rect x="482" y="98.1" width="3.5" height="19.8" rx="1.75" fill="#3f9be0" opacity="0.55"/><rect x="489" y="95.2" width="3.5" height="25.7" rx="1.75" fill="#3f9be0" opacity="0.55"/><rect x="496" y="98.2" width="3.5" height="19.7" rx="1.75" fill="#3f9be0" opacity="0.55"/><rect x="503" y="102.8" width="3.5" height="10.3" rx="1.75" fill="#3f9be0" opacity="0.55"/><rect x="510" y="95.8" width="3.5" height="24.4" rx="1.75" fill="#3f9be0" opacity="0.55"/><rect x="517" y="103.7" width="3.5" height="8.7" rx="1.75" fill="#3f9be0" opacity="0.55"/><rect x="524" y="99.5" width="3.5" height="17.0" rx="1.75" fill="#3f9be0" opacity="0.55"/><rect x="531" y="93.6" width="3.5" height="28.7" rx="1.75" fill="#3f9be0" opacity="0.55"/>
+<g font-size="13" fill="#9db2c9" text-anchor="middle">
+<rect x="352" y="141" width="52" height="24" rx="12" fill="none" stroke="#1d3654"/><text x="378" y="158">MP3</text>
+<rect x="412" y="141" width="72" height="24" rx="12" fill="none" stroke="#1d3654"/><text x="448" y="158">YouTube</text>
+<rect x="492" y="141" width="38" height="24" rx="12" fill="none" stroke="#1d3654"/><text x="511" y="158">…</text>
+</g>
+<path d="M577 105h44m-9-8 9 8-9 8" fill="none" stroke="#9db2c9" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="631" y="30" width="248" height="150" rx="14" fill="#0e2038" stroke="#3f9be0"/>
+<text x="755" y="60" text-anchor="middle" fill="#9db2c9" font-size="14">Check a file</text>
+<text x="755" y="98" text-anchor="middle" fill="#eaf2fb" font-size="14">The mark names your licence</text>
+<rect x="695" y="114" width="120" height="26" rx="13" fill="#3f9be0"/>
+<text x="755" y="132" text-anchor="middle" fill="#081426" font-size="14" font-weight="650">MVX-0427193</text>
+<text x="755" y="164" text-anchor="middle" fill="#9db2c9" font-size="13">valid · issued December 2026</text>
+</g>
+</svg>
+
+  <section>
+    <h2>When it helps</h2>
+    <ul class="cases">
+      <li><b>Somebody re-uploaded your YouTube video</b><span>Report the copy with YouTube's copyright form and add the answer of “Check a file”: the copy names your licence number.</span></li>
+      <li><b>Your audiobook is sold by somebody else</b><span>Send the store the answer for a chapter of their copy, with the link to your own edition.</span></li>
+      <li><b>Somebody claims that your video is theirs</b><span>Answer the claim with the check of your own file: it names a licence that was issued to you.</span></li>
+      <li><b>A client uses your voice-over beyond the contract</b><span>Check the advert or video they published. If it names your number, the sound came from your delivery.</span></li>
+      <li><b>A client doubts that you made the work</b><span>Check the file in front of them. Mimvox is free, so they can repeat it themselves.</span></li>
+      <li><b>You are not sure which of your files is which</b><span>The check tells your commercial recordings from the ones made in Personal mode.</span></li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>How to do it</h2>
+    <ol class="guide">
+      <li><svg class="shot" viewBox="0 0 1080 420" role="img" aria-label="The top of the Mimvox window. An arrow points to the round settings button with a green dot, between the language and the voice." xmlns="http://www.w3.org/2000/svg"><image href="mark-1.png" width="1080" height="420"/><g fill="none" stroke="#ffcf5c" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"><rect x="688" y="16" width="128" height="80" rx="40"/><path d="M480 330Q700 330 735 112L717 136M735 112L745 140M735 112"/></g></svg><p><span class="n">1</span>Open <strong>Settings</strong>: the round button with the green dot, at the top right.</p></li>
+      <li><svg class="shot" viewBox="0 0 900 380" role="img" aria-label="The rows of the Settings window: Modules, Commercial licence, Check a file. An arrow points to Check a file." xmlns="http://www.w3.org/2000/svg"><image href="mark-2.png" width="900" height="380"/><g fill="none" stroke="#ffcf5c" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"><rect x="25" y="287" width="200" height="80" rx="40"/><path d="M560 150Q330 170 250 290L277 276M250 290L253 260M250 290"/></g></svg><p><span class="n">2</span>Open <strong>Check a file</strong>.</p></li>
+      <li><svg class="shot" viewBox="0 0 1348 300" role="img" aria-label="Check a file, open. An arrow points to the button Choose file, next to the words Drop an audio or video file here." xmlns="http://www.w3.org/2000/svg"><image href="mark-3.png" width="1348" height="300"/><g fill="none" stroke="#ffcf5c" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"><rect x="1086" y="173" width="220" height="80" rx="40"/><path d="M760 70Q1060 60 1150 160L1143 131M1150 160L1122 150M1150 160"/></g></svg><p><span class="n">3</span>Drop the copy there, or press <strong>Choose file…</strong>. Audio or video, at least 90 seconds of speech.</p></li>
+      <li><svg class="shot" viewBox="0 0 1338 496" role="img" aria-label="The answer: The mark in this file names your licence, MVX-0427193. Arrows point to the buttons Is it valid? and Copy the answer." xmlns="http://www.w3.org/2000/svg"><image href="mark-4.png" width="1338" height="496"/><g fill="none" stroke="#ffcf5c" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"><rect x="1097" y="333" width="224" height="80" rx="40"/><rect x="25" y="409" width="236" height="80" rx="40"/><path d="M820 250Q1010 240 1110 330L1100 302M1110 330L1081 323M1110 330"/><path d="M560 470Q420 480 276 455L299 474M276 455L304 445M276 455"/></g></svg><p><span class="n">4</span>Read the answer. <strong>Is it valid?</strong> opens the public page of the licence, <strong>Copy the answer</strong> gives you the text to send.</p></li>
+    </ol>
+    <ol class="steps" start="5">
+      <li><b><span class="n">5</span>Show that the number is yours</b><span>The public page says that the licence is valid. The mail with your licence and your receipt carry your name and the number.</span></li>
+      <li><b><span class="n">6</span>Send it</b><span>Use the platform's own report form. Add the copied answer, the link to the licence page, and the link to your original.</span></li>
+    </ol>
+    <p class="note">The pictures show the app. The check itself runs in Mimvox, not on this page.</p>
+  </section>
+
+  <section class="card">
+    <h2>Good to know</h2>
+    <ul>
+      <li><strong>It is evidence, not proof,</strong> and not a registration of copyright. Keep the mail with your licence, the receipt and your original file: together they make the case.</li>
+      <li><strong>The platform decides.</strong> We cannot remove a copy for you, and we do not give legal advice.</li>
+      <li><strong>Tested:</strong> the number was read after an upload to YouTube and after MP3 and AAC. The <a href="https://hevlich.com/mimvox/commercial">licence page</a> has the results.</li>
+      <li><strong>You need the <a href="https://hevlich.com/mimvox/commercial">commercial licence</a>.</strong> Speech from Personal mode has a Mimvox mark too, but no number.</li>
+    </ul>
+    <p><small>Questions: ask on <a href="https://discord.gg/Vkcd8dRpQe">Discord</a>, or write to <a href="mailto:mimvox@hevlich.com">mimvox@hevlich.com</a>. Discord is public: for anything about your own purchase or licence number, use the mail.</small></p>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <a href="./">Mimvox</a>
+    <a href="https://hevlich.com/mimvox/commercial">Commercial licence</a>
+    <a href="https://github.com/tarpetos/mimvox">GitHub</a>
+    <a href="https://hevlich.com/terms">Terms</a>
+    <a href="https://hevlich.com/privacy">Privacy</a>
+    <a href="https://discord.gg/Vkcd8dRpQe">Discord</a>
+  </div>
+</footer>
+</body>
+</html>

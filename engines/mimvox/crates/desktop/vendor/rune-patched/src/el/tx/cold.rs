@@ -1,0 +1,437 @@
+//! [`TxCold`]: the requests few handlers make, kept out of `Tx` until one is asked for so
+//! a handler's `Tx` stays small and allocates nothing for them.
+
+use std::cell::Cell;
+use std::rc::Rc;
+
+use crate::el::{ClipboardFormatRead, ClipboardFormatsRead, ClipboardRead, CopyImageCallback, PickRead, PrimarySelectionRead};
+
+use super::{FocusAsk, FullScreenRequest, KeyedWake, KeyedWakeOp, MenuReturnFocusOp, SelectRequest, Shell, SubtreeCaptureRequest, WakeKey};
+
+/// Type-erased `SharedWindowSpec<S>` + `WindowHandle` queued by `Tx::open_shared_window`.
+#[derive(Clone)]
+pub(crate) struct SharedWindowRequest(Rc<Cell<Option<Box<dyn std::any::Any>>>>);
+
+impl SharedWindowRequest {
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(crate) fn new<S: 'static>(spec: crate::SharedWindowSpec<S>, handle: crate::WindowHandle) -> Self {
+        Self(Rc::new(Cell::new(Some(Box::new((spec, handle))))))
+    }
+
+    pub(crate) fn take(&self) -> Option<Box<dyn std::any::Any>> {
+        self.0.take()
+    }
+}
+
+impl std::fmt::Debug for SharedWindowRequest {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("SharedWindowRequest")
+    }
+}
+
+#[derive(Clone, Debug, Default)]
+pub(crate) struct TraceCalls {
+    pub events: Vec<String>,
+    pub channels: Vec<(&'static str, &'static str, f32)>,
+}
+
+/// Whether a [`TxCold`] field a mount round's follow-up commit carries holds anything.
+///
+/// By type, so a field's category in [`tx_cold_fields!`] never decides whether it is carried.
+trait Carried {
+    fn carried(&self) -> bool;
+}
+
+impl Carried for bool {
+    fn carried(&self) -> bool {
+        *self
+    }
+}
+
+impl<T> Carried for Vec<T> {
+    fn carried(&self) -> bool {
+        !self.is_empty()
+    }
+}
+
+/// The field table behind [`TxCold`]: one declaration per field, grouped by how a later handler's
+/// request folds into this one. It drives the struct, its `Default`, [`TxCold::merge`] and
+/// [`TxCold::take_follow`], so `merge` folds a new `extend`, `or`, `later` or `replace` field
+/// by itself and a field added to any of them cannot be silently skipped. A `custom` field is
+/// gathered for [`TxCold::merge_custom`], whose exhaustive destructuring names every one; a
+/// `local` field belongs to the handler that set it and isn't folded.
+macro_rules! tx_cold_fields {
+    (
+        $(#[$outer:meta])*
+        struct $name:ident {
+            extend {
+                $( $(#[$extend_meta:meta])* $extend:ident : $extend_ty:ty, )*
+            }
+            or {
+                $( $(#[$or_meta:meta])* $or:ident : $or_ty:ty, )*
+            }
+            later {
+                $( $(#[$later_meta:meta])* $later:ident : $later_ty:ty, )*
+            }
+            replace {
+                $( $(#[$replace_meta:meta])* $replace:ident : $replace_ty:ty, )*
+            }
+            custom {
+                $( $(#[$custom_meta:meta])* $custom:ident : $custom_ty:ty, )*
+            }
+            local {
+                $( $(#[$local_meta:meta])* $local:ident : $local_ty:ty, )*
+            }
+        }
+        follow [ $($follow:ident),* $(,)? ]
+    ) => {
+        $(#[$outer])*
+        #[derive(Clone, Debug, Default)]
+        pub(crate) struct $name {
+            $( $(#[$extend_meta])* pub(crate) $extend: $extend_ty, )*
+            $( $(#[$or_meta])* pub(crate) $or: $or_ty, )*
+            $( $(#[$later_meta])* pub(crate) $later: $later_ty, )*
+            $( $(#[$replace_meta])* pub(crate) $replace: $replace_ty, )*
+            $( $(#[$custom_meta])* pub(crate) $custom: $custom_ty, )*
+            $( $(#[$local_meta])* pub(crate) $local: $local_ty, )*
+        }
+
+        /// The `custom` requests of one cold transaction, moved whole for the per-field fold.
+        struct TxColdCustom {
+            $( $(#[$custom_meta])* $custom: $custom_ty, )*
+        }
+
+        impl $name {
+            /// Folds a later handler's requests into this one's, as `merge` folds a whole `Tx`:
+            /// lists keep their order, flags add up, and the later handler's single requests win.
+            /// A `local` field belongs to the handler that set it and isn't folded.
+            pub(crate) fn merge(&mut self, one: $name) {
+                let $name {
+                    $( $extend, )*
+                    $( $or, )*
+                    $( $later, )*
+                    $( $replace, )*
+                    $( $custom, )*
+                    $( $local: _, )*
+                } = one;
+                $( self.$extend.extend($extend); )*
+                $( self.$or |= $or; )*
+                $( self.$later = $later.or(self.$later.take()); )*
+                $( if $replace.is_some() { self.$replace = $replace; } )*
+                self.merge_custom(TxColdCustom { $( $custom, )* });
+            }
+
+            /// Takes what a mount round's follow-up commit carries (live growth and flights),
+            /// boxed only when there is any.
+            pub(crate) fn take_follow(&mut self) -> Option<Box<$name>> {
+                let any = false $( || self.$follow.carried() )*;
+                any.then(|| {
+                    Box::new($name {
+                        $( $follow: std::mem::take(&mut self.$follow), )*
+                        ..<$name>::default()
+                    })
+                })
+            }
+        }
+    };
+}
+
+tx_cold_fields! {
+    /// The requests few handlers make: scrolls, flights and live growth, drop overrides, the
+    /// clipboard, window chrome and shell, menus and dialogs, links and haptics, fonts and blending,
+    /// programmatic focus and selection. `Tx::cold_mut` boxes one the first time a handler asks for
+    /// any of them.
+    struct TxCold {
+        extend {
+            /// Rows to reveal or centre (`Tx::scroll_into_view` and `Tx::scroll_center`).
+            scroll_to: Vec<crate::runtime::ScrollReveal>,
+            /// Scroll viewports to send to their bottom: (key, animated).
+            scroll_bottom: Vec<(String, bool)>,
+            /// Scroll viewports to page: (key, pages).
+            scroll_pages: Vec<(String, i32, crate::ScrollSource)>,
+            /// Scroll viewports to move to offsets (`Tx::scroll_to` and kin).
+            scroll_offsets: Vec<crate::runtime::ScrollRequest>,
+            /// Scroll viewports to halt where they stand (`Tx::stop_scroll`).
+            scroll_stops: Vec<String>,
+            /// `stick_bottom` viewports whose bottom-follow to release without scrolling (`Tx::release_stick_bottom`).
+            scroll_releases: Vec<String>,
+            /// Elements to hold where they show across this commit (`Tx::keep_on_screen`).
+            keep_on_screen: Vec<String>,
+            /// `Tx::fly_text`: (source, destination).
+            text_flights: Vec<(String, String)>,
+            /// `Tx::launch` / `Tx::launch_gated`: (source, destination, optional landing gate).
+            launches: Vec<(String, String, Option<crate::Live<f32>>)>,
+            /// `Tx::grow_visible_tail_from`: (stack, row, panel).
+            tail_rooms: Vec<(String, String, String)>,
+            pick_reads: Vec<PickRead>,
+            /// Batched post-layout highlight reads (`Tx::read_highlights_after_layout*`).
+            highlight_reads: Vec<crate::runtime::HighlightReadRequest>,
+            /// `Tx::capture_subtree`: isolated subtree pixel captures to run after the next painted frame.
+            subtree_captures: Vec<SubtreeCaptureRequest>,
+            clipboard_reads: Vec<ClipboardRead>,
+            primary_selection_reads: Vec<PrimarySelectionRead>,
+            clipboard_formats_reads: Vec<ClipboardFormatsRead>,
+            clipboard_format_reads: Vec<(String, ClipboardFormatRead)>,
+            primary_format_reads: Vec<(String, ClipboardFormatRead)>,
+            frame_captures: Vec<crate::frame::capture::CaptureRequest>,
+            after_presented: Vec<crate::frame::after_presented::AfterPresentedRequest>,
+            /// `Tx::invalidate_memos_by_prefix`.
+            evict_memos: Vec<String>,
+            popups: Vec<crate::popup_menu::Call>,
+            file_dialogs: Vec<crate::file_dialog::Call>,
+            shares: Vec<crate::share::Call>,
+            user_presence: Vec<crate::user_presence::Call>,
+            superseded_copy_images: Vec<CopyImageCallback>,
+            /// `Tx::send_key`, in order.
+            keys: Vec<crate::KeyEvent>,
+            playground: Vec<crate::playground::Request>,
+            open_urls: Vec<crate::open_url::Link>,
+            /// `Tx::haptic`, in order.
+            haptics: Vec<crate::Haptic>,
+            open_paths: Vec<crate::open_path::PathRequest>,
+            /// `AppHandle::register_url_scheme`: schemes to claim with the system.
+            url_schemes: Vec<crate::open_url::scheme::Claim>,
+            drop_finishes: Vec<(crate::FileDragId, Option<crate::DragOperation>)>,
+            /// Secondary windows sharing this runtime's `S` queued by [`Tx::open_shared_window`].
+            shared_windows: Vec<SharedWindowRequest>,
+            /// [`Tx::recheck_held_drag`]: element selectors whose active held drag should hear a
+            /// post-layout recheck tick on the next frame.
+            recheck_held_drag: Vec<String>,
+        }
+
+        or {
+            /// `Tx::unclipped_flights`.
+            unclipped_flights: bool,
+            paste: bool,
+            /// `Tx::request_urgent_frame`: arms one-shot urgent frame admission on macOS.
+            urgent_frame: bool,
+            /// User-initiated close request (macOS unhandled ⌘W / Window › Close, assistive activation of
+            /// the custom caption close button): routes through `App::on_close_request` instead of
+            /// programmatic `Shell::Close`.
+            user_close_request: bool,
+            /// `Tx::toggle_maximized`.
+            toggle_maximized: bool,
+            /// `Tx::add_font`: new font bytes were registered during this handler.
+            fonts_added: bool,
+            /// `Tx::cancel_pointer`.
+            cancel_pointer: bool,
+            /// `Tx::recover_panic`: clears this window's panic-recovery fallback state.
+            recover_panic: bool,
+            /// `Tx::register_remote_notifications`: calls `UIApplication.registerForRemoteNotifications` on iOS.
+            register_remote_notifications: bool,
+        }
+
+        later {
+            /// `Tx::set_srgb_blend`.
+            srgb_blend: Option<bool>,
+            /// `Tx::set_font_smoothing`.
+            font_smoothing: Option<crate::text::FontSmoothing>,
+            /// `Tx::set_wheel_glide`.
+            wheel_glide: Option<bool>,
+            /// `Tx::set_wheel_curve`.
+            wheel_curve: Option<crate::WheelCurve>,
+            /// `Tx::set_trackpad_momentum`.
+            trackpad_momentum: Option<bool>,
+        }
+
+        replace {
+            /// `Tx::offer_primary_selection`.
+            primary_selection: Option<crate::clipboard::tx::PrimaryProvider>,
+            /// `Tx::toggle_full_screen` and `Tx::set_full_screen`; the last call in a turn wins.
+            full_screen: Option<FullScreenRequest>,
+            title: Option<String>,
+            color_scheme: Option<crate::ColorScheme>,
+            window_backdrop: Option<crate::WindowBackdrop>,
+            /// `Tx::set_window_transparent`: toggles native window transparency at runtime.
+            window_transparent: Option<bool>,
+            resize_anchor: Option<crate::ResizeAnchor>,
+            window_size_limits: Option<crate::window::spec::WindowSizeLimits>,
+            /// `Tx::set_window_aspect_ratio`: `Some(Some((w, h)))` sets, `Some(None)` clears.
+            window_aspect_ratio: Option<Option<(f32, f32)>>,
+            /// `Tx::set_keep_awake`: requests keeping the display awake while this window is shown.
+            keep_awake: Option<bool>,
+            /// `Tx::set_represented_file`: `Some(Some(path))` sets, `Some(None)` clears.
+            represented_file: Option<Option<std::path::PathBuf>>,
+            /// `Tx::set_document_edited`.
+            document_edited: Option<bool>,
+            /// `Tx::announce`: what a screen reader says after this handler.
+            announce: Option<(String, crate::LiveRegion)>,
+            font_families: Option<(String, String)>,
+            /// `Tx::set_emoji_family`: `Some(Some(name))` sets, `Some(None)` clears to system fallback.
+            emoji_family: Option<Option<String>>,
+            /// `Tx::record_rewind`.
+            rewind: Option<Option<crate::rewind::Rewind>>,
+            /// `Tx::focus` and `Tx::return_focus`: the key, whether its ring shows, and which asked.
+            focus_to: Option<(String, bool, FocusAsk)>,
+            /// `Tx::set_keyboard_cues`: latch or clear menu access-key underline cues.
+            keyboard_cues: Option<bool>,
+            /// `Tx::save_menu_return_focus` / `restore_menu_return_focus` / `clear_menu_return_focus`.
+            menu_return_focus: Option<MenuReturnFocusOp>,
+            /// `Tx::focus_window`: monotonic request order and key of the open window to activate.
+            focus_window: Option<(std::num::NonZeroU64, String)>,
+        }
+
+        custom {
+            /// Coalesced keyed timer wake requests (`Tx::wake_at_key`, `Tx::wake_after_key`,
+            /// `Tx::cancel_wake`); last operation per key wins.
+            keyed_wakes: Vec<KeyedWake>,
+            /// Virtual growth stacks whose visible tail may grow for this commit alone: (selector,
+            /// carry row ink).
+            live_growth: Vec<(String, bool)>,
+            trace: Option<TraceCalls>,
+            /// `Tx::hold_frame`: defers the redraw for at most this duration when called outside an
+            /// active draw on an idle native window or overlay.
+            hold_frame: Option<std::time::Duration>,
+            /// A handler in this transaction opened a new fallback field menu (`App::on_field_menu`),
+            /// superseding any earlier action's stale `field_menu_resolution` in the same frame.
+            field_menu_opened: bool,
+            /// `Tx::resolve_field_menu`: `Some(Some(id))` picks an item, `Some(None)` dismisses.
+            field_menu_resolution: Option<Option<String>>,
+            /// A handler in this transaction opened a new fallback popup menu (`App::on_popup_menu`),
+            /// superseding any earlier action's stale `popup_menu_resolution` in the same frame.
+            popup_menu_opened: bool,
+            /// `Tx::resolve_popup_menu`: `Some(Some(id))` picks an item, `Some(None)` dismisses.
+            popup_menu_resolution: Option<Option<String>>,
+            window_frame: Option<crate::window::frame::FrameRequest>,
+            clear_secret: bool,
+            copy: Option<crate::ClipboardWrite>,
+            copy_image_callback: Option<CopyImageCallback>,
+            shell: Option<Shell>,
+            minimize_order: Option<std::num::NonZeroU64>,
+            /// `Tx::set_script_fallbacks`: full replacement of the per-script fallback map.
+            script_fallbacks: Option<crate::text::ScriptFallbackMap>,
+            /// `Tx::set_script_fallback`: pending `(script, Option<family>)` updates in order.
+            script_fallback_updates: Vec<(crate::ScriptTag, Option<String>)>,
+            /// `Tx::select_text`, `Tx::select_all_text` and `Tx::clear_text_selection`; the last wins.
+            select: Option<SelectRequest>,
+            /// `select` came from an `El::on_selection_change` handler, so applying it must not queue
+            /// another `on_selection_change` round for that change.
+            select_from_change: bool,
+        }
+
+        local {
+            /// `Tx::set_drop_operation`: `Some(op)` overrides the hovered target's drop operation.
+            drop_op_set: Option<Option<crate::DragOperation>>,
+            /// `Tx::set_drop_description`: `Some(desc)` overrides the hovered target's drop description.
+            drop_desc_set: Option<Option<crate::el::DropDescription>>,
+            /// `Tx::drag_repeat_after`.
+            drag_repeat_after: Option<std::time::Duration>,
+            /// `Tx::link_rect`.
+            link_rect: Option<[f32; 4]>,
+            /// Window-local pointer coordinates during an active in-app payload drag, for [`Tx::active_app_drag`](super::Tx::active_app_drag).
+            app_drag_pointer: Option<[f32; 2]>,
+            shortcut_activation_token: Option<String>,
+            /// Focused mounted text field's layout snapshot during key dispatch, for [`Tx::input_visual_line`](super::Tx::input_visual_line) and [`Tx::input_at_visual_edge`](super::Tx::input_at_visual_edge).
+            input_visual: Option<Rc<super::InputVisualSnapshot>>,
+            /// Logical endpoints (and lazy `TextSelection` materializer when covered by
+            /// `El::virtual_document_copy`) for `Tx::virtual_document_selection` and
+            /// `Tx::text_selection`.
+            virtual_selection: Option<Rc<crate::runtime::selectable::LazyVirtualSelection>>,
+        }
+    }
+
+    follow [unclipped_flights, live_growth, tail_rooms, text_flights, launches]
+}
+
+impl TxCold {
+    /// Folds the `custom` requests, in the order a handler's turn made them: a menu opened later
+    /// supersedes an earlier action's resolution, a secret cleared before a copy is written, and a
+    /// selection only takes its `select_from_change` alongside it.
+    fn merge_custom(&mut self, one: TxColdCustom) {
+        let TxColdCustom {
+            keyed_wakes,
+            live_growth,
+            trace,
+            hold_frame,
+            field_menu_opened,
+            field_menu_resolution,
+            popup_menu_opened,
+            popup_menu_resolution,
+            window_frame,
+            clear_secret,
+            copy,
+            copy_image_callback,
+            shell,
+            minimize_order,
+            script_fallbacks,
+            script_fallback_updates,
+            select,
+            select_from_change,
+        } = one;
+        for wake in keyed_wakes { self.set_keyed_wake(wake.key, wake.op); }
+        for (stack, ink) in live_growth { self.grow_live(stack, ink); }
+        if let Some(one) = trace {
+            let trace = self.trace.get_or_insert_with(Default::default);
+            trace.events.extend(one.events);
+            trace.channels.extend(one.channels);
+        }
+        if let Some(max) = hold_frame {
+            self.hold_frame = crate::window::frame_hold::merge_hold_duration(self.hold_frame, max);
+        }
+        if field_menu_opened {
+            self.field_menu_opened = true;
+            self.field_menu_resolution = field_menu_resolution;
+        } else if field_menu_resolution.is_some() {
+            self.field_menu_resolution = field_menu_resolution;
+        }
+        if popup_menu_opened {
+            self.popup_menu_opened = true;
+            self.popup_menu_resolution = popup_menu_resolution;
+        } else if popup_menu_resolution.is_some() {
+            self.popup_menu_resolution = popup_menu_resolution;
+        }
+        if let Some(request) = window_frame {
+            self.window_frame = Some(self.window_frame.unwrap_or_default().merge(request));
+        }
+        if clear_secret && self.copy.as_ref().is_some_and(crate::ClipboardWrite::is_secret) { self.copy = None; }
+        self.clear_secret |= clear_secret;
+        if copy.is_some() {
+            if let Some(old_copy) = self.copy.take() { old_copy.fire_lost(); }
+            if let Some(old) = self.copy_image_callback.take() { self.superseded_copy_images.push(old); }
+            self.copy = copy;
+            self.copy_image_callback = copy_image_callback;
+        }
+        self.shell = self.shell.max(shell);
+        self.minimize_order = self.minimize_order.max(minimize_order);
+        if script_fallbacks.is_some() {
+            self.script_fallbacks = script_fallbacks;
+            self.script_fallback_updates.clear();
+        }
+        self.script_fallback_updates.extend(script_fallback_updates);
+        if select.is_some() {
+            self.select = select;
+            self.select_from_change = select_from_change;
+        }
+    }
+
+    /// Records the latest keyed wake mutation for `key`, overwriting any earlier request for
+    /// the same key in place so repeated calls within a turn do not grow the vector.
+    pub(crate) fn set_keyed_wake(&mut self, key: WakeKey, op: KeyedWakeOp) {
+        if let Some(entry) = self.keyed_wakes.iter_mut().find(|entry| entry.key == key) {
+            entry.op = op;
+        } else {
+            self.keyed_wakes.push(KeyedWake { key, op });
+        }
+    }
+
+    /// Lets `stack`'s visible tail grow for this commit, once per stack: asking again only adds
+    /// the ink.
+    pub(crate) fn grow_live(&mut self, stack: String, ink: bool) {
+        if let Some((_, carry)) = self.live_growth.iter_mut().find(|(key, _)| *key == stack) {
+            *carry |= ink;
+        } else {
+            self.live_growth.push((stack, ink));
+        }
+    }
+
+    /// Whether a scroll request moves a viewport: a reveal, an end, a page or an offset (a stop
+    /// or a hold doesn't).
+    pub(crate) fn scroll_requested(&self) -> bool {
+        !self.scroll_to.is_empty() || !self.scroll_bottom.is_empty() || !self.scroll_pages.is_empty() || !self.scroll_offsets.is_empty()
+    }
+
+    /// Whether a stop, a stick-bottom release, a reveal or a destination waits for `finish_scroll_requests`.
+    pub(crate) fn scrolls(&self) -> bool {
+        self.scroll_requested() || !self.scroll_stops.is_empty() || !self.scroll_releases.is_empty()
+    }
+}

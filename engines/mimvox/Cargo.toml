@@ -1,0 +1,47 @@
+[workspace]
+resolver = "3"
+members = ["crates/desktop", "crates/engine-client", "crates/api", "crates/server", "crates/mcp", "crates/release-check", "crates/xtask", "crates/path-view", "crates/licence", "crates/storekit"]
+exclude = ["crates/desktop/vendor"]
+
+[workspace.dependencies]
+mimvox-engine-client = { path = "crates/engine-client" }
+mimvox-api = { path = "crates/api" }
+mimvox-licence = { path = "crates/licence" }
+mimvox-storekit = { path = "crates/storekit" }
+anyhow = "1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = "1.54"
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+
+[profile.fast]
+inherits = "release"
+lto = false
+codegen-units = 16
+incremental = true
+
+# Local builds of this profile may use licence-dev, which the crate refuses without debug assertions.
+[profile.fast.package.mimvox-licence]
+debug-assertions = true
+
+# Rune with a few patches, see crates/desktop/vendor/README.md.
+[patch."https://github.com/anomalyco/rune"]
+rune = { path = "crates/desktop/vendor/rune-patched" }
+
+# Rune needs its own forks of these, from the same revision.
+[patch.crates-io]
+wgpu-hal = { git = "https://github.com/anomalyco/rune", rev = "2c23e0a197e7024dfa247111e3a484e9d9e5d1bb" }
+naga = { git = "https://github.com/anomalyco/rune", rev = "2c23e0a197e7024dfa247111e3a484e9d9e5d1bb" }
+winit = { path = "crates/desktop/vendor/winit-patched" }
+sctk-adwaita = { git = "https://github.com/anomalyco/rune", rev = "2c23e0a197e7024dfa247111e3a484e9d9e5d1bb" }
+parley_engine = { git = "https://github.com/anomalyco/rune", rev = "2c23e0a197e7024dfa247111e3a484e9d9e5d1bb" }
+accesskit_windows = { git = "https://github.com/anomalyco/rune", rev = "2c23e0a197e7024dfa247111e3a484e9d9e5d1bb" }
+accesskit_atspi_common = { git = "https://github.com/anomalyco/rune", rev = "2c23e0a197e7024dfa247111e3a484e9d9e5d1bb" }
+accesskit_unix = { git = "https://github.com/anomalyco/rune", rev = "2c23e0a197e7024dfa247111e3a484e9d9e5d1bb" }
+accesskit_macos = { git = "https://github.com/anomalyco/rune", rev = "2c23e0a197e7024dfa247111e3a484e9d9e5d1bb" }
+
+[profile.dev.package."*"]
+opt-level = 2

@@ -1,0 +1,28 @@
+[package]
+name = "mimvox-engine-client"
+version = "0.13.3"
+edition = "2024"
+license = "PolyForm-Noncommercial-1.0.0"
+publish = false
+
+[features]
+# The Mac App Store build: its paths come from its bundle and container only.
+appstore = []
+
+[dependencies]
+anyhow.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+toml = "0.8"
+dirs = "6"
+dunce = "1"
+same-file = "1"
+
+[target.'cfg(unix)'.dependencies]
+# Hands the data dir lock to the engine (see spawn_with in src/lib.rs).
+libc = "0.2"
+
+[target.'cfg(windows)'.dependencies]
+# A job object that ends the engine with its client, the named mutex the installer looks for (src/lib.rs), and what the
+# system makes of a path (src/path.rs).
+windows-sys = { version = "0.59", features = ["Win32_Foundation", "Win32_Globalization", "Win32_Security", "Win32_Storage_FileSystem", "Win32_System_JobObjects", "Win32_System_Registry", "Win32_System_Threading"] }

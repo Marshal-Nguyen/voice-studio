@@ -1,0 +1,27 @@
+name: Report misuse
+description: Mimvox or a voice made with it was used without consent, to deceive or to harm.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Do not post the audio itself, or names, contacts or other personal details of the people involved: this page is public.
+        If someone is in danger or money was taken, contact the police first.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: How the voice was used and why you believe it was made with Mimvox.
+    validations:
+      required: true
+  - type: input
+    id: where
+    attributes:
+      label: Where it was published
+      description: A link to the post, video or page, if it is public.
+  - type: dropdown
+    id: role
+    attributes:
+      label: You are
+      options: [The person whose voice was used, Someone acting for them, Someone else who came across it]
+    validations:
+      required: true

@@ -1,0 +1,281 @@
+//! Layout builders: size, padding, gaps, flex and grid placement, absolute pins, and the
+//! pointer, cursor and hover handlers that sit with them.
+
+use super::*;
+
+mod place;
+mod pointer;
+mod spacing;
+
+impl El {
+    #[inline]
+    pub fn w(mut self, w: f32) -> Self {
+        self.set_w(w);
+        self
+    }
+    /// [`El::w`] in place.
+    #[inline]
+    pub fn set_w(&mut self, w: f32) -> &mut Self {
+        self.style.set_width(length(w));
+        self
+    }
+    #[inline]
+    pub fn h(mut self, h: f32) -> Self {
+        self.set_h(h);
+        self
+    }
+    /// [`El::h`] in place.
+    #[inline]
+    pub fn set_h(&mut self, h: f32) -> &mut Self {
+        self.style.set_height(length(h));
+        self
+    }
+    #[inline]
+    pub fn size(mut self, w: f32, h: f32) -> Self {
+        self.set_size(w, h);
+        self
+    }
+    /// [`El::size`] in place.
+    #[inline]
+    pub fn set_size(&mut self, w: f32, h: f32) -> &mut Self {
+        self.set_w(w).set_h(h)
+    }
+    /// Width over height, as CSS `aspect-ratio`: with one side set (or stretched by the parent)
+    /// the other follows; a box with both sides set ignores it. A picture that sets only one
+    /// side already takes its image's ratio ([`pixels`](Self::pixels)); use this for video or
+    /// any other box. Anything not positive removes it.
+    #[inline]
+    pub fn aspect_ratio(mut self, ratio: f32) -> Self {
+        self.set_aspect_ratio(ratio);
+        self
+    }
+    /// [`El::aspect_ratio`] in place.
+    #[inline]
+    pub fn set_aspect_ratio(&mut self, ratio: f32) -> &mut Self {
+        self.style.set_aspect_ratio((ratio.is_finite() && ratio > 0.0).then_some(ratio));
+        self
+    }
+    /// The largest box at `ratio` (width over height) that fits the room the element is given,
+    /// as SwiftUI's `.aspectRatio(ratio, contentMode: .fit)` or CSS `object-fit: contain` for
+    /// the element itself. The room is the free space along the parent's main axis and its
+    /// whole cross side, within `max_w` and `max_h`; siblings keep theirs, so a caption under
+    /// a picture sits under the picture. The parent's alignment places the fitted box. Use it
+    /// for a picture or video in a bounded cell: `el().aspect_fit(w / h).pixels_fit(p, Fill)`.
+    /// In a column with no bounded height, bound it with `max_h`. It sets both sides, so `w`
+    /// and `h` don't apply; anything not positive removes it.
+    pub fn aspect_fit(mut self, ratio: f32) -> Self {
+        let ratio = if ratio.is_finite() && ratio > 0.0 { ratio } else { 0.0 };
+        if ratio > 0.0 || !self.cold.is_empty() {
+            self.cold_mut().aspect_fit = ratio;
+        }
+        self
+    }
+    #[inline]
+    pub fn w_full(mut self) -> Self {
+        self.set_w_full();
+        self
+    }
+    /// [`El::w_full`] in place.
+    #[inline]
+    pub fn set_w_full(&mut self) -> &mut Self {
+        self.style.set_width(percent(1.0));
+        self
+    }
+    /// Width as a fraction of the parent's (CSS `width: 40%` is `.w_frac(0.4)`).
+    #[inline]
+    pub fn w_frac(mut self, f: f32) -> Self {
+        self.set_w_frac(f);
+        self
+    }
+    /// [`El::w_frac`] in place.
+    #[inline]
+    pub fn set_w_frac(&mut self, f: f32) -> &mut Self {
+        self.style.set_width(percent(f));
+        self
+    }
+    /// Fit width to content without stretching across a column (CSS `width: fit-content`).
+    ///
+    /// Keeps `align-self` at `auto`, so a control hugs its content inside a stretching `col()`
+    /// while still deferring to a parent's cross-axis alignment (such as `col().items_center()`
+    /// or `row().center_y()`).
+    ///
+    /// ```
+    /// # use rune::{row, text};
+    /// # let _ =
+    /// row().w_fit().px(12.0).child(text("Badge"))
+    /// # ;
+    /// ```
+    #[inline]
+    pub fn w_fit(mut self) -> Self {
+        self.set_w_fit();
+        self
+    }
+    /// [`El::w_fit`] in place.
+    ///
+    /// ```
+    /// # use rune::row;
+    /// let mut e = row();
+    /// e.set_w_fit();
+    /// ```
+    #[inline]
+    pub fn set_w_fit(&mut self) -> &mut Self {
+        self.style.set_width(Dimension::fit_content());
+        self
+    }
+    #[inline]
+    pub fn h_full(mut self) -> Self {
+        self.set_h_full();
+        self
+    }
+    /// [`El::h_full`] in place.
+    #[inline]
+    pub fn set_h_full(&mut self) -> &mut Self {
+        self.style.set_height(percent(1.0));
+        self
+    }
+    /// Height as a fraction of the parent's (CSS `height: 40%` is `.h_frac(0.4)`).
+    ///
+    /// ```
+    /// # use rune::{col, el};
+    /// # let _ =
+    /// col().h(200.0).child(el().h_frac(0.4))
+    /// # ;
+    /// ```
+    #[inline]
+    pub fn h_frac(mut self, f: f32) -> Self {
+        self.set_h_frac(f);
+        self
+    }
+    /// [`El::h_frac`] in place.
+    ///
+    /// ```
+    /// # use rune::el;
+    /// let mut e = el();
+    /// e.set_h_frac(0.4);
+    /// ```
+    #[inline]
+    pub fn set_h_frac(&mut self, f: f32) -> &mut Self {
+        self.style.set_height(percent(f));
+        self
+    }
+    /// Fit height to content without stretching across a row (CSS `height: fit-content`).
+    ///
+    /// Keeps `align-self` at `auto`, so a child hugs its content height inside a stretching
+    /// `row()` while still deferring to a parent's cross-axis alignment (such as `row().center_y()`).
+    ///
+    /// ```
+    /// # use rune::{col, text};
+    /// # let _ =
+    /// col().h_fit().py(6.0).child(text("Badge"))
+    /// # ;
+    /// ```
+    #[inline]
+    pub fn h_fit(mut self) -> Self {
+        self.set_h_fit();
+        self
+    }
+    /// [`El::h_fit`] in place.
+    ///
+    /// ```
+    /// # use rune::col;
+    /// let mut e = col();
+    /// e.set_h_fit();
+    /// ```
+    #[inline]
+    pub fn set_h_fit(&mut self) -> &mut Self {
+        self.style.set_height(Dimension::fit_content());
+        self
+    }
+}
+
+/// One column of an [`El::grid_columns`] grid: as wide as its `share` of the width (CSS `fr`),
+/// never narrower than `min` points; with no share, exactly `min`.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct GridTrack {
+    pub min: f32,
+    pub share: f32,
+}
+
+impl GridTrack {
+    /// At least `min` points, and `share` of the width.
+    pub const fn new(min: f32, share: f32) -> Self {
+        GridTrack { min, share }
+    }
+    /// Exactly `width` points.
+    pub const fn fixed(width: f32) -> Self {
+        GridTrack { min: width, share: 0.0 }
+    }
+}
+
+/// What [`El::bind_path`] can attach once an element's resolved tree path is known: chained
+/// pointer, hover and scroll-offset handlers, and overlay children.
+#[doc(hidden)]
+#[derive(Default)]
+pub struct PathBind {
+    #[allow(clippy::type_complexity)]
+    pub(crate) on_pointer_move: Option<Rc<dyn Fn(PointerEvent, &mut Tx)>>,
+    #[allow(clippy::type_complexity)]
+    pub(crate) on_hover_change: Option<Rc<dyn Fn(bool, &mut Tx)>>,
+    pub(crate) on_scroll_offset: Option<ScrollOffsetFn>,
+    #[cfg(debug_assertions)]
+    pub(crate) pointer_move_site: Option<&'static std::panic::Location<'static>>,
+    #[cfg(debug_assertions)]
+    pub(crate) hover_change_site: Option<&'static std::panic::Location<'static>>,
+    pub(crate) children: Vec<El>,
+}
+
+impl PathBind {
+    #[track_caller]
+    pub fn on_pointer_move_any(&mut self, f: impl Fn(PointerEvent, &mut Tx) + 'static) -> &mut Self {
+        self.on_pointer_move = Some(match self.on_pointer_move.take() {
+            Some(prev) => Rc::new(move |p, tx| {
+                prev(p, tx);
+                let prev_live = std::mem::take(&mut tx.live_only);
+                let prev_local = prev_live || std::mem::take(&mut tx.local_only);
+                f(p, tx);
+                let next_local = tx.stays_local();
+                tx.live_only &= prev_live;
+                tx.local_only = !tx.live_only && prev_local && next_local;
+            }),
+            None => Rc::new(f),
+        });
+        #[cfg(debug_assertions)]
+        { self.pointer_move_site = Some(std::panic::Location::caller()); }
+        self
+    }
+
+    #[track_caller]
+    pub fn on_hover_change_any(&mut self, f: impl Fn(bool, &mut Tx) + 'static) -> &mut Self {
+        self.on_hover_change = Some(match self.on_hover_change.take() {
+            Some(prev) => Rc::new(move |inside, tx| {
+                prev(inside, tx);
+                let prev_live = std::mem::take(&mut tx.live_only);
+                let prev_local = prev_live || std::mem::take(&mut tx.local_only);
+                f(inside, tx);
+                let next_local = tx.stays_local();
+                tx.live_only &= prev_live;
+                tx.local_only = !tx.live_only && prev_local && next_local;
+            }),
+            None => Rc::new(f),
+        });
+        #[cfg(debug_assertions)]
+        { self.hover_change_site = Some(std::panic::Location::caller()); }
+        self
+    }
+
+    pub fn on_scroll_offset(&mut self, f: impl Fn(crate::ScrollPos) + 'static) -> &mut Self {
+        self.on_scroll_offset = Some(match self.on_scroll_offset.take() {
+            Some(prev) => Rc::new(move |at| {
+                prev(at);
+                f(at);
+            }),
+            None => Rc::new(f),
+        });
+        self
+    }
+
+    pub fn child(&mut self, child: El) -> &mut Self {
+        self.children.push(child);
+        self
+    }
+}

@@ -1,0 +1,99 @@
+name: Tests
+
+on:
+  workflow_call:
+    inputs:
+      rust:
+        type: boolean
+        default: false
+      engine:
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  rust:
+    name: Rust (${{ matrix.name }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: Linux, os: ubuntu-latest }
+          - { name: Windows, os: windows-latest }
+          - { name: macOS, os: macos-latest }
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+        if: inputs.rust
+
+      # The integration tests run crates/desktop/examples/fake_engine.py with the first Python 3 on PATH.
+      - name: Python
+        if: inputs.rust
+        run: python3 --version || python --version
+
+      - uses: dtolnay/rust-toolchain@stable
+        if: inputs.rust
+
+      - uses: Swatinem/rust-cache@v2
+        if: inputs.rust
+
+      - name: Linux build dependencies
+        if: inputs.rust && runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends build-essential pkg-config libasound2-dev libxkbcommon-dev \
+            libwayland-dev libx11-dev libxcursor-dev libxi-dev libxrandr-dev libvulkan-dev fonts-noto-core fonts-noto-cjk
+
+      - name: cargo test
+        if: inputs.rust
+        run: cargo test --workspace
+
+      - name: cargo test with the development licence key
+        if: inputs.rust
+        run: cargo test -p mimvox-server --features licence-dev --bin mimvox-server --test licence
+
+      - name: cargo test of the App Store build
+        if: inputs.rust && runner.os == 'macOS'
+        env:
+          MACOSX_DEPLOYMENT_TARGET: "14.0"
+        run: cargo test -p mimvox --no-default-features --features appstore
+
+  python:
+    name: Python (${{ matrix.name }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: Linux, os: ubuntu-latest }
+          - { name: Windows, os: windows-latest }
+          - { name: macOS, os: macos-latest }
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+        if: inputs.engine
+
+      - uses: astral-sh/setup-uv@v10.3.3
+        if: inputs.engine
+
+      - name: pytest
+        if: inputs.engine
+        env:
+          UV_PYTHON: "3.14"
+        run: uv run --group test pytest
+
+      - name: Setup tests on the Python setup runs on
+        if: inputs.engine
+        run: uv run --no-project --python 3.12 --with pytest pytest --noconftest -p no:cacheprovider engine/tests/test_setup_tool.py

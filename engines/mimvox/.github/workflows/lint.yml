@@ -1,0 +1,90 @@
+name: Lint
+
+on:
+  workflow_call:
+    inputs:
+      python:
+        type: boolean
+        default: false
+      rust:
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+env:
+  RUFF_VERSION: "0.17.5"
+  CARGO_TERM_COLOR: always
+
+jobs:
+  python:
+    name: Python
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        if: inputs.python
+
+      - uses: astral-sh/setup-uv@v10.3.3
+        if: inputs.python
+
+      - name: ruff format
+        if: inputs.python
+        run: uvx "ruff@$RUFF_VERSION" format --check .
+
+      - name: ruff check
+        if: inputs.python
+        run: uvx "ruff@$RUFF_VERSION" check --output-format github .
+
+  rust:
+    name: Rust (${{ matrix.name }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: Linux, os: ubuntu-latest }
+          - { name: Windows, os: windows-latest }
+          - { name: macOS, os: macos-latest }
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+        if: inputs.rust
+
+      - uses: dtolnay/rust-toolchain@stable
+        if: inputs.rust
+        with:
+          components: rustfmt, clippy
+
+      - name: cargo fmt
+        if: inputs.rust && runner.os == 'Linux'
+        run: cargo fmt --all --check
+
+      - uses: Swatinem/rust-cache@v2
+        if: inputs.rust
+
+      - name: Linux build dependencies
+        if: inputs.rust && runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends build-essential pkg-config libasound2-dev libxkbcommon-dev \
+            libwayland-dev libx11-dev libxcursor-dev libxi-dev libxrandr-dev libvulkan-dev
+
+      - name: cargo clippy
+        if: inputs.rust
+        run: cargo clippy --workspace --all-targets -- -D warnings
+
+      - name: cargo clippy with the development licence key
+        if: inputs.rust && runner.os == 'Linux'
+        run: cargo clippy -p mimvox -p mimvox-licence -p mimvox-server --all-targets --features mimvox/licence-dev,mimvox-licence/sign,mimvox-server/licence-dev -- -D warnings
+
+      - name: cargo clippy of the App Store build
+        if: inputs.rust && runner.os == 'macOS'
+        env:
+          MACOSX_DEPLOYMENT_TARGET: "14.0"
+        run: cargo clippy -p mimvox --all-targets --no-default-features --features appstore -- -D warnings
+

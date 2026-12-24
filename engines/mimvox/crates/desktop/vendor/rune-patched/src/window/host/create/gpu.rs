@@ -1,0 +1,341 @@
+//! Making the window's GPU and surface: the device it takes or makes, its configure, and the
+//! renderer built for it.
+
+use super::*;
+#[cfg(target_os = "windows")]
+use crate::platform::win32::dcomp_handover::Handover;
+
+/// The device, surface and configured swap chain a window draws with.
+pub(in crate::window::host) struct GpuParts {
+    pub(in crate::window::host) gpu: Arc<Gpu>,
+    pub(in crate::window::host) surface: wgpu::Surface<'static>,
+    #[cfg(target_os = "macos")]
+    pub(in crate::window::host) configured: (wgpu::SurfaceConfiguration, LaunchDrawables, Renderer),
+    #[cfg(not(target_os = "macos"))]
+    pub(in crate::window::host) configured: (wgpu::SurfaceConfiguration, (), Renderer),
+    #[cfg(target_os = "windows")]
+    pub(in crate::window::host) dcomp_handover: Option<Handover>,
+}
+
+/// Whether `Host::create_gpu` creates a Rune-owned DirectComposition `Handover` on Windows and
+/// which of the HWND's two target slots (`topmost = false` or `topmost = true`) it claims.
+#[cfg(any(test, target_os = "windows"))]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(in crate::window) enum DcompHandoverPlan {
+    /// Let wgpu create its own surface directly on the HWND.
+    None,
+    /// Create a Rune-owned DirectComposition `Handover` in the requested `topmost` target slot.
+    Create { topmost: bool },
+}
+
+/// Pure DirectComposition handover target decision for `Host::create_gpu`.
+///
+/// Transparent windows with `WindowsWindowOptions::composition_topmost(true)` claim the
+/// `topmost = true` slot so callers own `topmost = false` exclusively; opaque windows ignore
+/// `composition_topmost`. Non-`DxgiFromVisual` swap chains never create a `Handover`.
+#[cfg(any(test, target_os = "windows"))]
+pub(in crate::window) const fn dcomp_handover_plan(
+    transparent: bool,
+    launcher: bool,
+    resize_sync_enabled: bool,
+    composition_topmost: bool,
+    windows_system_material_feature: bool,
+    swapchain_kind: wgpu::Dx12SwapchainKind,
+) -> DcompHandoverPlan {
+    if !matches!(swapchain_kind, wgpu::Dx12SwapchainKind::DxgiFromVisual) {
+        return DcompHandoverPlan::None;
+    }
+    if transparent && composition_topmost {
+        return DcompHandoverPlan::Create { topmost: true };
+    }
+    if (resize_sync_enabled && !transparent && !launcher)
+        || (windows_system_material_feature && transparent)
+    {
+        return DcompHandoverPlan::Create { topmost: false };
+    }
+    DcompHandoverPlan::None
+}
+
+/// The stage a window is created at, from `Host::try_create`.
+#[derive(Clone, Copy)]
+pub(in crate::window::host) struct CreateStage {
+    pub(in crate::window::host) built: bool,
+    pub(in crate::window::host) visible: bool,
+    /// Windows hands a window over from the CPU renderer unless it is a launcher.
+    #[cfg_attr(not(target_os = "windows"), allow(dead_code))]
+    pub(in crate::window::host) launcher: bool,
+    /// Linux: whether this window opened with Rune's own frame (`titlebar::linux::choose`).
+    #[cfg(target_os = "linux")]
+    pub(in crate::window::host) own_frame: bool,
+}
+
+impl Host {
+    #[cfg_attr(not(target_os = "linux"), allow(unused_variables))]
+    pub(in crate::window::host) fn create_gpu(
+        &mut self,
+        event_loop: &ActiveEventLoop,
+        window: &Arc<Window>,
+        a11y: &mut Option<crate::a11y::Adapter>,
+        #[cfg(target_os = "linux")]
+        wayland_transient: &mut Option<crate::platform::wayland::transient::TransientGuard>,
+        stage: CreateStage,
+        srgb_blend: bool,
+    ) -> Result<Option<GpuParts>, String> {
+        crate::marks::mark("gpu.begin");
+        #[cfg(target_os = "windows")]
+        let CreateStage { built, visible, launcher } = stage;
+        #[cfg(target_os = "linux")]
+        let CreateStage { built, visible, own_frame, .. } = stage;
+        #[cfg(not(any(target_os = "windows", target_os = "linux")))]
+        let CreateStage { built, visible, .. } = stage;
+        let phys = window.inner_size();
+        let wide_color = self.wide_color;
+        let vsync = self.vsync;
+        let prewarm_effects = self.prewarm_effects;
+        let frame_latency = crate::window::frame_latency(self.frame_latency);
+        let frame_callback_paced = self.wayland;
+        let features = self.app.compositor_features();
+        let transparent = self.options.transparent;
+        // A window with a client-side frame keeps its pixels' alpha for the frame's corner arcs;
+        // one under a compositor that draws the decorations itself keeps the surface it always had.
+        let client_frame = self.client_frame(window);
+        // An externally supplied non-DX12 GPU (e.g. Vulkan on Windows) cannot attach to a
+        // DirectComposition visual, so use a plain HWND surface for it.
+        #[cfg(target_os = "windows")]
+        let dcomp_eligible = self.initial_gpu.as_ref()
+            .or(self.gpu.as_ref().map(|(g, _)| g))
+            .or(self.parked_gpu.as_ref().map(|(g, _)| g))
+            .is_none_or(|g| g.backend() == wgpu::Backend::Dx12);
+        #[cfg(target_os = "windows")]
+        let dcomp_handover = match if dcomp_eligible {
+            dcomp_handover_plan(
+                transparent,
+                launcher,
+                self.resize_sync_enabled(),
+                self.windows_window.composition_topmost,
+                cfg!(feature = "windows-system-material"),
+                Gpu::dx12_swapchain_kind(),
+            )
+        } else {
+            DcompHandoverPlan::None
+        } {
+            DcompHandoverPlan::Create { topmost } => crate::platform::win32::hwnd(&window)
+                .and_then(|hwnd| {
+                    crate::platform::win32::dcomp_handover::Handover::new_with_topmost(
+                        hwnd as isize,
+                        topmost,
+                    )
+                    .ok()
+                }),
+            DcompHandoverPlan::None => None,
+        };
+        #[cfg(target_os = "windows")]
+        let dcomp_visual = dcomp_handover.as_ref().map(|h| h.visual());
+        #[allow(unsafe_code)]
+        let make_surface = |instance: &wgpu::Instance| {
+            #[cfg(target_os = "windows")]
+            if let Some(visual) = dcomp_visual {
+                // SAFETY: `dcomp_handover` lives in `Win::native.mode` as long as this surface.
+                return unsafe {
+                    instance.create_surface_unsafe(wgpu::SurfaceTargetUnsafe::CompositionVisual(visual))
+                }
+                .map_err(|e| e.to_string());
+            }
+            instance.create_surface(window.clone()).map_err(|e| e.to_string())
+        };
+        let params = SurfaceParams { srgb_blend, frame_callback_paced, wide_color, vsync, frame_latency, prewarm_effects };
+        let setup_surface = |gpu: &Gpu, surface: &wgpu::Surface<'_>, prewarmed: Option<Renderer>| -> Result<_, SurfaceSetupError> {
+            let initial = drawable_size(None, (phys.width, phys.height), max_surface_dim(Some(gpu)));
+            let (config, launch_drawables) = configure_surface(
+                gpu, surface, initial, &params, "the GPU adapter can't present to this window",
+                |config, translucent| {
+                    #[cfg(target_os = "macos")]
+                    let launch_drawables = LaunchDrawables::cap(config);
+                    set_window_alpha(config, gpu, transparent, client_frame, translucent);
+                    #[cfg(target_os = "macos")]
+                    return Ok(launch_drawables);
+                    #[cfg(not(target_os = "macos"))]
+                    Ok(())
+                },
+                || "the window's GPU surface refused its configuration".to_owned(),
+            )?;
+            let renderer = build_renderer(gpu, &config, prewarmed, &params, true)?;
+            Ok((config, launch_drawables, renderer))
+        };
+        // A device that died while this window was closed draws nothing: release it and any
+        // compositor resources on it before making another (D3D12 keeps a removed device alive per
+        // adapter until every resource made on it is dropped).
+        self.recover_wake.disconnect();
+        if self.gpu.as_ref().is_some_and(|(gpu, _)| gpu.is_lost()) {
+            let old_gpu = self.gpu.take().map(|(gpu, renderer)| {
+                drop(renderer);
+                gpu
+            });
+            evict_stale_gpu_pool(&self.gpu_pool, old_gpu.as_ref());
+            self.app.release_compositor_gpu();
+            drop(old_gpu);
+        }
+        #[cfg(not(any(target_os = "macos", target_arch = "wasm32")))]
+        let existing = self.gpu.take().or_else(|| self.take_valid_parked_gpu());
+        #[cfg(any(target_os = "macos", target_arch = "wasm32"))]
+        let existing = self.gpu.take();
+        let (gpu, surface, configured) = match existing {
+            Some((gpu, renderer)) => {
+                let surface = match make_surface(&gpu.instance) {
+                    Ok(surface) => surface,
+                    Err(error) => {
+                        drop((renderer, gpu));
+                        self.app.release_compositor_gpu();
+                        return Err(error);
+                    }
+                };
+                match setup_surface(&gpu, &surface, Some(renderer)) {
+                    Ok(configured) => (gpu, surface, configured),
+                    Err(err) => {
+                        use crate::gpu::fallback::Decision;
+                        match crate::gpu::fallback::decide(Gpu::env_fallback_policy(), err.kind) {
+                            Decision::Stop => {
+                                drop((surface, gpu));
+                                self.app.release_compositor_gpu();
+                                if err.kind == crate::gpu::fallback::Failure::DeviceLost {
+                                    *self.gpu_pool.borrow_mut() = Weak::default();
+                                }
+                                return Err(format_window_setup_error(err));
+                            }
+                            Decision::MoveOn => {
+                                if self.is_terminal_gpu_policy() {
+                                    drop((surface, gpu));
+                                    self.app.release_compositor_gpu();
+                                    *self.gpu_pool.borrow_mut() = Weak::default();
+                                    return Err(format_window_setup_error(err));
+                                }
+                                let instance = Gpu::current_instance_or(gpu.instance.clone(), features);
+                                let first_info = gpu.adapter.get_info();
+                                let excluded = Gpu::candidate_info(0, &gpu.adapter, Some(&surface));
+                                drop((surface, gpu));
+                                self.app.release_compositor_gpu();
+                                *self.gpu_pool.borrow_mut() = Weak::default();
+                                let (gpu, surface, configured) = Gpu::for_surface_setup_excluding(
+                                    instance, excluded, first_info, err.kind, err.message, features, transparent, make_surface,
+                                    |gpu, surface| setup_surface(gpu, surface, None),
+                                ).map_err(format_window_setup_error)?;
+                                let gpu = Arc::new(gpu);
+                                *self.gpu_pool.borrow_mut() = Arc::downgrade(&gpu);
+                                crate::render::surface_gpu(&gpu);
+                                (gpu, surface, configured)
+                            }
+                        }
+                    }
+                }
+            }
+            None if self.initial_gpu.is_some() => {
+                let gpu = self.initial_gpu.take().unwrap();
+                if gpu.is_lost() {
+                    return Err("the provided GPU device was lost before the window opened".into());
+                }
+                let surface = make_surface(&gpu.instance)
+                    .map_err(|e| format!("the provided GPU instance could not create a window surface: {e}"))?;
+                if !gpu.adapter.is_surface_supported(&surface) {
+                    let info = gpu.adapter.get_info();
+                    return Err(format!(
+                        "the provided GPU adapter ({}, {:?}) cannot present to this window surface",
+                        info.name, info.backend,
+                    ));
+                }
+                gpu.install_surface_error_policy();
+                let configured = setup_surface(&gpu, &surface, None).map_err(format_window_setup_error)?;
+                crate::native_surface::note_device(&gpu.device, true);
+                *self.gpu_pool.borrow_mut() = Arc::downgrade(&gpu);
+                crate::render::surface_gpu(&gpu);
+                (gpu, surface, configured)
+            }
+            None => {
+                // A shared device that can't composite this window's translucent pixels gets its own.
+                let cached = self.gpu_pool.borrow().upgrade()
+                    .filter(|gpu| !gpu.is_lost())
+                    .or_else(crate::render::live_surface_gpu)
+                    .and_then(|gpu| {
+                        let surface = make_surface(&gpu.instance).ok()?;
+                        crate::render::translucency::serves(&gpu, &surface, features, transparent).then_some((gpu, surface))
+                    });
+                if let Some((gpu, surface)) = cached {
+                    match setup_surface(&gpu, &surface, None) {
+                        Ok(configured) => {
+                            *self.gpu_pool.borrow_mut() = Arc::downgrade(&gpu);
+                            crate::render::surface_gpu(&gpu);
+                            (gpu, surface, configured)
+                        }
+                        Err(err) => {
+                            use crate::gpu::fallback::Decision;
+                            match crate::gpu::fallback::decide(Gpu::env_fallback_policy(), err.kind) {
+                                Decision::Stop => {
+                                    if err.kind == crate::gpu::fallback::Failure::DeviceLost {
+                                        *self.gpu_pool.borrow_mut() = Weak::default();
+                                    }
+                                    return Err(format_window_setup_error(err));
+                                }
+                                Decision::MoveOn => {
+                                    if self.is_terminal_gpu_policy() {
+                                        drop((surface, gpu));
+                                        *self.gpu_pool.borrow_mut() = Weak::default();
+                                        return Err(format_window_setup_error(err));
+                                    }
+                                    let instance = Gpu::current_instance_or(gpu.instance.clone(), features);
+                                    let first_info = gpu.adapter.get_info();
+                                    let excluded = Gpu::candidate_info(0, &gpu.adapter, Some(&surface));
+                                    drop((surface, gpu));
+                                    *self.gpu_pool.borrow_mut() = Weak::default();
+                                    let (gpu, surface, configured) = Gpu::for_surface_setup_excluding(
+                                        instance, excluded, first_info, err.kind, err.message, features, transparent, make_surface,
+                                        |gpu, surface| setup_surface(gpu, surface, None),
+                                    ).map_err(format_window_setup_error)?;
+                                    let gpu = Arc::new(gpu);
+                                    *self.gpu_pool.borrow_mut() = Arc::downgrade(&gpu);
+                                    crate::render::surface_gpu(&gpu);
+                                    (gpu, surface, configured)
+                                }
+                            }
+                        }
+                    }
+                } else {
+                    #[cfg(target_os = "linux")]
+                    let (gpu, surface, configured) = match Gpu::for_surface_setup_with_latch(
+                        self.terminal_loss.latch(), features, transparent, make_surface, setup_surface,
+                    ) {
+                        Ok(ok) => ok,
+                        Err(err) => {
+                            if  !self.is_terminal_gpu_policy()
+                                && self.effective_cpu_first().transparent_gpu_fallback(
+                                    visible,
+                                    transparent,
+                                    crate::gpu::pick::env_policy(),
+                                    err.kind,
+                                )
+                                && self.open_on_cpu_fallback(event_loop, window.clone(), a11y.take(), wayland_transient.take(), crate::window::linux::cpu_frame::CpuOpen { built, own_frame }).is_ok()
+                            {
+                                crate::marks::mark("cpu_first.transparent_fallback");
+                                return Ok(None);
+                            }
+                            return Err(format_window_setup_error(err));
+                        }
+                    };
+                    #[cfg(not(target_os = "linux"))]
+                    let (gpu, surface, configured) = Gpu::for_surface_setup_with_latch(
+                        self.terminal_loss.latch(), features, transparent, make_surface, setup_surface,
+                    ).map_err(format_window_setup_error)?;
+                    let gpu = Arc::new(gpu);
+                    *self.gpu_pool.borrow_mut() = Arc::downgrade(&gpu);
+                    crate::render::surface_gpu(&gpu);
+                    (gpu, surface, configured)
+                }
+            }
+        };
+        Ok(Some(GpuParts {
+            gpu,
+            surface,
+            configured,
+            #[cfg(target_os = "windows")]
+            dcomp_handover,
+        }))
+    }
+}

@@ -1,0 +1,240 @@
+//! Windows: background GPU creation and seamless DirectComposition hand-over from a CPU-opened
+//! window (`cpu_frame`) to the GPU renderer.
+//!
+//! After the first CPU frame, on the loop's first idle turn, a thread at below-normal priority
+//! makes the GPU device, Rune's renderer, an uncommitted DirectComposition visual on the window
+//! and a swap chain on it (`platform::win32::dcomp_handover`), so none of that competes with the
+//! first frame. When it's ready both renderers draw every frame from the same instances; on the
+//! first turn that starts with the GPU's previous frame finished, the visual is committed and DWM
+//! shows the GPU's swap chain from its next composition, the same pose the CPU last showed or the
+//! one after. The CPU's buffer goes on a worker a turn later. A GPU that can't be made leaves the
+//! window on the CPU, fully live.
+
+#[cfg(target_os = "windows")]
+use std::sync::atomic::{AtomicBool, Ordering};
+#[cfg(target_os = "windows")]
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+#[cfg(target_os = "windows")]
+use super::cpu_frame::{Cpu, Shown};
+#[cfg(target_os = "windows")]
+use crate::platform::win32::dcomp_handover::Handover;
+#[cfg(target_os = "windows")]
+use crate::platform::win32::dib::{Dib, free_later};
+use crate::gpu::fallback::Policy;
+use crate::render::cpu_boot::NeedsGpu;
+#[cfg(target_os = "windows")]
+use crate::render::{Gpu, Renderer, SurfaceSetupError, format_window_setup_error, with_wine_hwnd_hint};
+use crate::window::CpuFirst;
+use crate::time::Instant;
+#[cfg(target_os = "windows")]
+pub(in crate::window::win32) use crate::window::warm_frame::{warm_frame, warm_instances};
+#[cfg(target_os = "windows")]
+use crate::window::WakeEvent;
+#[cfg(target_os = "windows")]
+use crate::window::host::{CompositorFrame, Host};
+#[cfg(target_os = "windows")]
+use crate::window::surface::{Win, acquire, configure_checked, drawable_size, max_surface_dim, reblend_core, rebuild_renderer_core, surface_config_with};
+#[cfg_attr(not(any(target_os = "windows", test)), allow(unused_imports))]
+use waiting::{WaitingTurn, waiting_turn};
+#[path = "handover/waiting.rs"]
+mod waiting;
+
+#[path = "handover/host.rs"]
+mod host;
+#[path = "handover/surface.rs"]
+mod surface;
+#[path = "handover/thread.rs"]
+mod thread;
+
+#[cfg(target_os = "windows")]
+pub(in crate::window) use surface::{GpuJob, PrepareOutcome, Prepared, Readback, SurfaceMode};
+#[cfg(target_os = "windows")]
+pub(crate) use thread::warm_gpu_cache;
+pub(crate) use surface::{hold_premultiplied, vrr_alpha_mode};
+#[cfg(test)]
+pub(crate) use surface::vrr_guard;
+
+/// Outcome of the background GPU preparation thread (`prepare`), generic over the prepared payload.
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) enum PrepareResult<P> {
+    Ready(P),
+    /// Automatic idle handover fell through to a software GPU (`DeviceType::Cpu`): dropped before
+    /// configuring a swap chain or compiling shaders.
+    SoftwareDeferred,
+    Failed(String),
+}
+
+/// Pure idle-handover decision for a Windows CPU window whose `GpuJob` is `Waiting`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum IdleHandover {
+    /// Not due yet or suppressed (`CpuFirst::Only`).
+    Skip,
+    /// Only software adapters exist under `CpuFirst::Auto` + `Policy::Automatic`: transition to
+    /// `GpuJob::SoftwareDeferred` with zero device, swapchain, or shader work.
+    DeferSoftware,
+    /// Start background GPU handover; when `defer_software` is true, a fallback to
+    /// `DeviceType::Cpu` inside `prepare` drops cleanly into `GpuJob::SoftwareDeferred`.
+    Start { defer_software: bool },
+}
+
+/// Pure decision on how to respond when `CpuPainter` refuses a frame with `NeedsGpu`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum NeedsGpuFrameAction {
+    /// First frame (`!first_frame.ready()`): keep the window cloaked until the GPU draws it.
+    WaitForGpu,
+    /// Mid-session degradable feature while still on the CPU (`SurfaceMode::Cpu`): paint live
+    /// without the GPU-only modifier while the GPU builds off the UI thread.
+    PaintDegraded,
+    /// Mid-session non-degradable feature (`SlugText`, `OutlineGlyph`, `UnknownKind`, `Target`),
+    /// or any `NeedsGpu` feature while `SurfaceMode::HandingOver` is already drawing this frame
+    /// on the GPU: keep the previous CPU frame on screen until the GPU commits.
+    KeepPreviousFrame,
+}
+
+/// Outcome of the CPU painter's most recent `prepare_render` attempt.
+///
+/// Tracks whether the CPU DIB holds an exact paint of the same scene the GPU just drew, so
+/// `hand_over_if_done` only runs pixel-drift comparison when both sides painted the same frame.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) enum CpuLastFrame {
+    /// No frame painted yet.
+    #[default]
+    None,
+    /// Painted the current frame exact (non-degraded).
+    Exact,
+    /// Painted the current frame in degraded fallback mode (`Scene::degraded(true)`).
+    Degraded,
+    /// Kept the previous frame (`KeepPreviousFrame`, `WaitForGpu`, or DIB cap during handover);
+    /// the DIB holds an earlier scene than the one the GPU drew.
+    Held,
+}
+
+/// Pure idle-handover policy for Windows `CpuFirst` modes and adapter fallback policies.
+pub(crate) fn idle_handover_action(
+    mode: CpuFirst,
+    policy: Policy,
+    ready_and_due: bool,
+    probe_hardware_dxgi: impl FnOnce() -> Option<bool>,
+) -> IdleHandover {
+    if !mode.gpu_owed(ready_and_due) {
+        return IdleHandover::Skip;
+    }
+    if mode == CpuFirst::Auto && policy == Policy::Automatic {
+        if probe_hardware_dxgi() == Some(false) {
+            return IdleHandover::DeferSoftware;
+        }
+        return IdleHandover::Start { defer_software: true };
+    }
+    IdleHandover::Start { defer_software: false }
+}
+
+/// Whether `prepare` should abort and defer when the picked adapter is a software GPU.
+pub(crate) const fn should_defer_prepared_adapter(
+    defer_software: bool,
+    device_type: wgpu::DeviceType,
+) -> bool {
+    defer_software && matches!(device_type, wgpu::DeviceType::Cpu)
+}
+
+/// Whether `gpu_ready` should defer attaching an already-built GPU while the view animates.
+/// Handovers started or escalated by `NeedsGpu` (`urgent == true`) bypass `QUIET_WAIT` (0 ms).
+pub(crate) fn should_defer_quiet_wait(
+    ready_ok: bool,
+    animating: bool,
+    urgent: bool,
+    now: Instant,
+    ready_since: Instant,
+) -> bool {
+    ready_ok && animating && !urgent && now < ready_since + QUIET_WAIT
+}
+
+/// Whether `hand_over_if_done` should run `count_drift` against the last CPU buffer.
+///
+/// Only runs when a CPU frame was copied to the window and painted the same scene exact (neither a
+/// degraded fallback nor an earlier held frame).
+pub(crate) const fn should_count_drift(shown_copied: bool, last_frame: CpuLastFrame) -> bool {
+    shown_copied && matches!(last_frame, CpuLastFrame::Exact)
+}
+
+/// How `prepare_render` handles a `NeedsGpu` error from `CpuPainter`.
+///
+/// While handing over (`handing_over == true`), the GPU already exists and draws this same frame
+/// into its uncommitted DirectComposition visual before committing within a frame or two. Keeping
+/// the previous CPU frame avoids flashing degraded pixels (such as blank compositor effect slots)
+/// during the handover window.
+pub(crate) const fn needs_gpu_frame_action(
+    first_frame_ready: bool,
+    handing_over: bool,
+    reason: NeedsGpu,
+) -> NeedsGpuFrameAction {
+    if !first_frame_ready {
+        NeedsGpuFrameAction::WaitForGpu
+    } else if reason.is_degradable() && !handing_over {
+        NeedsGpuFrameAction::PaintDegraded
+    } else {
+        NeedsGpuFrameAction::KeepPreviousFrame
+    }
+}
+
+/// Formats a caught panic payload from the background GPU preparation worker.
+pub(crate) fn panic_payload_message(payload: &(dyn std::any::Any + Send)) -> String {
+    if let Some(msg) = payload.downcast_ref::<&str>() {
+        format!("the GPU thread panicked: {msg}")
+    } else if let Some(msg) = payload.downcast_ref::<String>() {
+        format!("the GPU thread panicked: {msg}")
+    } else {
+        "the GPU thread panicked".to_owned()
+    }
+}
+
+/// Runs `prepare` inside `catch_unwind`, mapping any panic to `PrepareResult::Failed` so `slot` is
+/// populated and `WakeEvent::GpuReady` still fires.
+pub(crate) fn run_prepare_guarded<P>(f: impl FnOnce() -> PrepareResult<P>) -> PrepareResult<P> {
+    match std::panic::catch_unwind(std::panic::AssertUnwindSafe(f)) {
+        Ok(outcome) => outcome,
+        Err(payload) => PrepareResult::Failed(panic_payload_message(payload.as_ref())),
+    }
+}
+
+/// Compares a CPU DIB buffer against a mapped GPU readback buffer using each buffer's own backing
+/// dimensions so a resize on the handover frame never indexes past `dib_bytes`.
+pub(crate) fn measure_handover_drift(
+    dib_bytes: &[u8],
+    dib_size: (u32, u32),
+    dib_stride: usize,
+    gpu_bytes: &[u8],
+    readback_size: (u32, u32),
+    readback_row: usize,
+) -> crate::render::cpu_boot::Drift {
+    crate::render::cpu_boot::drift(
+        crate::render::cpu_boot::Pixels::bgra(dib_bytes, dib_size.0, dib_size.1, dib_stride),
+        crate::render::cpu_boot::Pixels::bgra(gpu_bytes, readback_size.0, readback_size.1, readback_row),
+    )
+}
+
+/// A GPU thread that hasn't made the GPU after this long runs at normal priority: below normal,
+/// a busy machine's other work can hold it off for seconds.
+#[cfg(target_os = "windows")]
+const RAISE_AFTER: Duration = Duration::from_millis(500);
+/// Past this, a GPU thread still making the GPU is logged as slow (it can't be stopped).
+#[cfg(target_os = "windows")]
+const BUILD_SLOW: Duration = Duration::from_secs(20);
+/// While no frame has been drawn by both renderers, one is asked for this often, in sight or not.
+const NUDGE_EVERY: Duration = Duration::from_millis(100);
+/// The longest the GPU may take to finish the frame both drew: then the hand-over fails.
+const FINISH_LIMIT: Duration = Duration::from_secs(5);
+/// The longest a GPU that's ready waits for a CPU frame that moves nothing to hand over at: an
+/// animation that doesn't end (a spinner) hands over within it.
+const QUIET_WAIT: Duration = Duration::from_secs(1);
+/// A failed try is made again after this long.
+#[cfg(target_os = "windows")]
+const RETRY_AFTER: Duration = Duration::from_secs(30);
+/// Tries in all before the window stays on the CPU.
+#[cfg(target_os = "windows")]
+const TRIES: u8 = 3;
+
+#[cfg(test)]
+#[path = "handover_tests.rs"]
+mod tests;

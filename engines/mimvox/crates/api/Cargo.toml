@@ -1,0 +1,28 @@
+[package]
+name = "mimvox-api"
+version = "0.13.3"
+edition = "2024"
+license = "PolyForm-Noncommercial-1.0.0"
+publish = false
+
+[dependencies]
+mimvox-engine-client.workspace = true
+anyhow.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tokio = { workspace = true, features = ["rt", "sync", "fs", "io-util", "net", "macros", "time", "process", "signal"] }
+axum = { version = "0.8.9", features = ["multipart"] }
+tokio-util = { version = "0.7.20", features = ["io"] }
+futures-util = { version = "0.3.34", default-features = false }
+base64 = "0.23.1"
+getrandom = "0.4.3"
+subtle = "2.6.1"
+uuid = { version = "1.29.3", features = ["v4"] }
+rubato = "5.1.0"
+toml = "1.2.1"
+flate2 = "1.1.11"
+
+[dev-dependencies]
+tempfile = "3.27.0"
+tokio = { workspace = true, features = ["rt-multi-thread", "macros"] }
+reqwest = { version = "0.13.5", default-features = false, features = ["json"] }

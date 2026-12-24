@@ -1,0 +1,275 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mimvox commercial licence: pay once, sell what you make</title>
+<meta name="description" content="Use Mimvox for paid work: audiobooks, monetised videos, work for clients. $29 + the VAT of your country, once, no expiry, one computer at a time.">
+<meta name="color-scheme" content="dark">
+<link rel="icon" href="icon.png">
+<link rel="canonical" href="https://hevlich.com/mimvox/commercial">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Mimvox">
+<meta property="og:title" content="Mimvox commercial licence: pay once, sell what you make">
+<meta property="og:description" content="Use Mimvox for paid work: audiobooks, monetised videos, work for clients. $29 + the VAT of your country, once, no expiry, one computer at a time.">
+<meta property="og:url" content="https://hevlich.com/mimvox/commercial">
+<meta property="og:image" content="https://hevlich.com/mimvox/commercial-card.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<style>
+  :root {
+    --bg-top: #0b131f; --bg-bottom: #070c13;
+    --panel: rgba(22, 34, 52, 0.55); --panel-line: rgba(156, 210, 255, 0.16);
+    --text: #eef3f9; --dim: #afbbcb; --faint: #7d8a9c;
+    --accent: #9cd2ff; --accent-top: #aedaff; --accent-bottom: #5faaf0; --on-accent: #08111b;
+    --radius: 22px;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; color: var(--text); overflow-wrap: break-word;
+    font: 16px/1.6 system-ui, -apple-system, "Segoe UI", "Noto Sans", Ubuntu, Roboto, sans-serif;
+    background:
+      radial-gradient(900px 500px at 15% -5%, rgba(79, 163, 245, 0.18), transparent 60%),
+      radial-gradient(800px 600px at 95% 10%, rgba(64, 160, 170, 0.12), transparent 60%),
+      linear-gradient(var(--bg-top), var(--bg-bottom)) fixed;
+    min-height: 100vh;
+  }
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  a:focus-visible, .buy:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 4px; }
+  .wrap { max-width: 920px; margin: 0 auto; padding: 0 24px; }
+  header.top { position: sticky; top: 0; z-index: 5; backdrop-filter: blur(14px); background: rgba(7, 12, 19, 0.6); border-bottom: 1px solid var(--panel-line); }
+  header.top .wrap { display: flex; align-items: center; gap: 24px; height: 64px; max-width: 1080px; }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 19px; color: var(--text); }
+  .brand:hover { text-decoration: none; }
+  .brand img { width: 32px; height: 32px; border-radius: 8px; }
+  nav { margin-left: auto; display: flex; gap: 22px; font-size: 15px; }
+  nav a { color: var(--dim); white-space: nowrap; }
+  nav a:hover { color: var(--text); text-decoration: none; }
+
+  .hero { text-align: center; padding: 64px 0 24px; }
+  .hero img { width: 96px; height: 96px; filter: drop-shadow(0 12px 40px rgba(79, 163, 245, 0.35)); }
+  h1 { font-size: clamp(30px, 5vw, 48px); line-height: 1.1; margin: 20px 0 16px; letter-spacing: -0.02em; text-wrap: balance; }
+  .lede { font-size: 19px; color: var(--dim); max-width: 720px; margin: 0 auto; }
+
+  .video { margin: 16px 0 40px; aspect-ratio: 16 / 9; border-radius: var(--radius); overflow: hidden; border: 1px solid var(--panel-line); box-shadow: 0 30px 80px rgba(0, 0, 0, 0.5); }
+  .video a, .video iframe { display: block; width: 100%; height: 100%; border: 0; }
+  .video img { display: block; width: 100%; height: 100%; object-fit: cover; }
+
+  section { margin: 40px 0; }
+  h2 { font-size: 26px; line-height: 1.2; margin: 0 0 12px; letter-spacing: -0.01em; }
+  p { margin: 0 0 12px; }
+  section > p, section > ul { color: var(--dim); }
+  section > :last-child, .offer > :last-child { margin-bottom: 0; }
+  strong { color: var(--text); }
+  ul { margin: 0 0 12px; padding-left: 20px; }
+  li { margin-bottom: 8px; }
+  .card p, .card li, .fold p, .fold li { text-align: justify; hyphens: auto; }
+  .card { background: var(--panel); border: 1px solid var(--panel-line); border-radius: var(--radius); padding: 24px 26px; }
+  .plain { border-left: 3px solid var(--accent-bottom); padding: 4px 0 4px 16px; margin: 20px 0 0; color: var(--dim); }
+  code { font-family: ui-monospace, "SF Mono", "Cascadia Code", Consolas, monospace; font-size: 0.93em; }
+  small { color: var(--faint); font-size: 14px; }
+
+  .offer { text-align: center; margin: 40px 0; color: var(--dim); }
+  .offer p { max-width: 74ch; margin-left: auto; margin-right: auto; }
+  .offer p[lang] { text-align: left; }
+  .buy {
+    display: inline-flex; align-items: center; border: 0; border-radius: 999px; padding: 15px 34px; margin: 4px 0 18px;
+    font: inherit; font-weight: 650; font-size: 18px; color: var(--on-accent); cursor: pointer;
+    background: linear-gradient(var(--accent-top), var(--accent-bottom));
+    box-shadow: 0 10px 40px rgba(79, 163, 245, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.5);
+  }
+  .buy:hover { filter: brightness(1.06); }
+  .card .buy { margin-top: 8px; }
+
+  .fold { background: var(--panel); border: 1px solid var(--panel-line); border-radius: var(--radius); margin: 12px 0; color: var(--dim); }
+  .fold > summary { list-style: none; cursor: pointer; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 18px 26px; color: var(--text); }
+  .fold > summary::-webkit-details-marker { display: none; }
+  .fold > summary::after { content: ""; flex: none; width: 10px; height: 10px; border-right: 2px solid var(--accent); border-bottom: 2px solid var(--accent); transform: rotate(45deg); transition: transform 0.15s; margin-right: 4px; }
+  .fold[open] > summary::after { transform: rotate(-135deg); }
+  .fold > summary:hover h2, .fold > summary:hover { color: var(--accent); }
+  .fold > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: var(--radius); }
+  .fold h2 { font-size: 19px; margin: 0; letter-spacing: 0; }
+  .fold > :not(summary) { margin-left: 26px; margin-right: 26px; }
+  .fold > :last-child { margin-bottom: 22px; }
+  .fold.small { text-align: left; margin: 18px 0 0; }
+  .fold.small > summary { padding: 12px 20px; font-weight: 600; font-size: 15px; }
+  .fold.small > p { margin-left: 20px; margin-right: 20px; }
+
+  footer { margin-top: 72px; border-top: 1px solid var(--panel-line); padding: 32px 0 48px; color: var(--faint); font-size: 14px; }
+  footer .wrap { display: flex; flex-wrap: wrap; gap: 18px; max-width: 1080px; }
+
+  @media (max-width: 700px) {
+    nav { display: none; }
+    .hero { padding-top: 44px; }
+    .card { padding: 20px 18px; }
+    .card p, .card li, .fold p, .fold li { text-align: left; }
+  }
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="./"><img src="icon.png" alt="">Mimvox</a>
+    <nav>
+      <a href="./">The app</a>
+      <a href="https://hevlich.com/mimvox/mark">Your mark</a>
+      <a href="https://github.com/tarpetos/mimvox/blob/master/COMMERCIAL-LICENSE.md">Licence text</a>
+      <a href="https://github.com/tarpetos/mimvox">GitHub</a>
+      <a href="https://discord.gg/Vkcd8dRpQe">Discord</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+  <div class="hero">
+    <img src="icon.png" alt="Mimvox">
+    <h1>Mimvox commercial licence: pay once, sell what you make</h1>
+    <p class="lede">Mimvox is free for personal use and stays free. This licence lets you use it for paid work: audiobooks, monetised videos, work for clients.</p>
+  </div>
+
+  <div class="video"><a href="https://www.youtube.com/watch?v=xR_IM0XNotM" aria-label="Play the video about the commercial licence"><img src="https://tarpetos.github.io/mimvox/licence-video.jpg" alt="Mimvox commercial licence: earn with your own AI voice" width="1280" height="720"></a></div>
+
+  <section class="card" id="model">
+    <h2>First: you need a voice model that allows commercial use</h2>
+    <p><strong>The one voice model that speaks all 70 languages does not work in Commercial mode.</strong> Its own licence forbids commercial use. Many people have only that one. Then install at least one of these in the app, under Settings, Modules. They are free:</p>
+    <ul>
+      <li><strong>ZONOS3-Mini:</strong> about 2.7 GB, 43 languages, the fastest of the four in our test.</li>
+      <li><strong>dots.tts:</strong> about 5.9 GB, 53 languages.</li>
+      <li><strong>VoxCPM2:</strong> about 6.6 GB, 30 languages. The only one here that can design a new voice from a description.</li>
+      <li><strong>Chatterbox:</strong> about 4 GB, 23 languages.</li>
+    </ul>
+    <p>The app shows the size for your computer before it installs. It can be several GB more if parts that the models share have to be downloaded again. Not every computer can run every model: see <a href="https://github.com/tarpetos/mimvox#platforms-and-hardware">what each one needs</a>. You can install and try all four in Personal mode before you pay. What you make while trying stays non-commercial.</p>
+  </section>
+
+  <details class="fold">
+    <summary><h2>What Commercial mode leaves out</h2></summary>
+    <p>A switch at the top of the app changes between Personal and Commercial, when no work is running. Some parts of Mimvox come with limits on commercial use that we cannot lift. In Commercial mode they stay in their place, greyed out, with the reason. Personal mode keeps everything.</p>
+    <ul>
+      <li><strong>The voice model that speaks all 70 languages, and voices designed with it.</strong> The <a href="#model">four other voice models</a> stay.</li>
+      <li><strong>Exact Ukrainian word stress (HolosTTS).</strong> It relies on a language model trained on data for non-commercial use. ZONOS3-Mini and dots.tts still speak Ukrainian.</li>
+      <li><strong>What you made in Personal mode.</strong> It stays non-commercial, also after you buy, and Commercial mode does not export it. Make it again in Commercial mode. For a book, “Make a commercial copy” takes the same text as a new book and reads it again from the start.</li>
+      <li><strong>Voices made from speech that Mimvox generated in Personal mode.</strong> A voice made from recordings of a person works in both modes. A voice designed with VoxCPM2 does too. If the app does not know where a voice comes from, for example an older one, Commercial mode refuses it until you confirm that it is a recording. It cannot recognise every such voice, for example when an older clip of it in another language came from generated speech. If it does not ask, the voice is still not covered.</li>
+    </ul>
+  </details>
+
+  <div class="offer">
+    <form method="post" action="https://hevlich.com/mimvox/licence/buy"><button class="buy" type="submit">Buy a licence</button></form>
+    <p><strong>799 Kč including VAT</strong> if you buy from Czechia. Elsewhere <strong>$29 plus your country's VAT or sales tax</strong>. The checkout shows your exact total before you pay.</p>
+    <p><small>One payment, no subscription, no expiry. Stripe handles the payment. The licence file and the terms come by email.</small></p>
+    <details class="fold small" lang="cs">
+      <summary>Pro kupující v Česku</summary>
+      <p lang="cs"><strong>Pro kupující v Česku:</strong> Komerční licence Mimvox vám umožňuje používat a prodávat nahrávky, titulky a překlady, které vytvoříte v komerčním režimu aplikace Mimvox. Aplikace je zdarma pro Windows, macOS a Linux. <strong>Cena je 799 Kč včetně DPH</strong>, platí se jednou. Licence je časově neomezená a platí pro jednu osobu a jeden počítač současně. Dostanete ji e-mailem ihned po zaplacení. Hlasový model, který mluví všemi 70 jazyky, v komerčním režimu použít nelze; nahrávky nesou číslo vaší licence a aplikace ověřuje licenci na našem serveru. Od smlouvy můžete odstoupit do 14 dnů od nákupu bez udání důvodu, i když jste licenci už použili: na stránce „Withdraw from contract“, formulářem na konci licenčního textu nebo e-mailem. Peníze vrátíme do 14 dnů stejným způsobem, jakým jste platili. Má-li licence nebo aplikace vadu, napište na <a href="mailto:mimvox@hevlich.com">mimvox@hevlich.com</a>. Vadu můžete vytknout, projeví-li se do dvou let od nákupu. Máte právo na její odstranění, a pokud ji neodstraníme v přiměřené době, na přiměřenou slevu nebo na odstoupení od smlouvy. Přijetí reklamace vám písemně potvrdíme a vyřídíme ji v přiměřené době. Spor můžete řešit mimosoudně u České obchodní inspekce, <a href="https://www.coi.gov.cz/informace-o-adr/">coi.gov.cz/informace-o-adr</a>. Prodávající: Taras Hevlich, IČO 30209382, Rostislavova 1362/24, Nusle, 140 00 Praha 4, zapsaný v živnostenském rejstříku. Licenční text a obchodní podmínky jsou pouze v angličtině.</p>
+    </details>
+  </div>
+
+  <section class="card">
+    <h2>What you get</h2>
+    <ul>
+      <li>The right to sell and publish what you make in Commercial mode, such as speech, subtitles and translations. No share of your income, no limit on how much you make. A voice itself, as a file that others can speak with, may not be sold.</li>
+      <li>A licence for one person, on one computer at a time. Load the file on another computer to move it, as often as you like. Later versions of Mimvox are included, but we do not promise that new ones will come.</li>
+      <li>Work without a connection. Commercial mode needs the internet once on each computer, and then works offline.</li>
+      <li>The same for <code>mimvox-server</code>, the program without a window. It has commands for the licence, and with Commercial mode chosen it does not start without a valid one.</li>
+      <li>Your licence number in the speech you make, as evidence that it was made under your licence: <a href="https://hevlich.com/mimvox/mark">how to use your mark</a>.</li>
+    </ul>
+  </section>
+
+  <details class="fold">
+    <summary><h2>Check your language first</h2></summary>
+    <p>Without that model, Mimvox still speaks all 70 languages, but not all equally well. None of the four speaks them all alone. With the best of the four for each language, we measured:</p>
+    <ul>
+      <li><strong>Good: 56 languages</strong>, English, German, French, Spanish and Ukrainian among them.</li>
+      <li><strong>Fair: 10.</strong> Assamese, Bengali, Cantonese, Gujarati, Hebrew, Icelandic, Khmer, Odia, Persian, Urdu.</li>
+      <li><strong>Weak: 4.</strong> Bashkir, Basque, Mongolian, Welsh.</li>
+    </ul>
+    <p>A speech recogniser did the listening, no native speaker. The <a href="https://github.com/tarpetos/mimvox/blob/master/docs/voice-benchmark.md">voice model benchmark</a> has all results and their limits. You can try every model with your own text in Personal mode, for free, before you buy.</p>
+  </details>
+
+  <details class="fold">
+    <summary><h2>The number in your files</h2></summary>
+    <p>The speech you make in Commercial mode carries your licence number in the sound, as very small changes in loudness, and in the file's tag. This cannot be turned off. Raw AAC and PCM from the local API have no place for a tag, and pieces under 0.1 seconds have no mark in the sound. Speech made with Chatterbox also carries a watermark of its maker, Resemble AI, which does not hold your licence number.</p>
+    <p>In a blind test with headphones, one listener picked the marked recording in 12 of 20 pairs; guessing gives about 10.</p>
+    <p>“Check a file” in the app's Settings looks for this mark in an audio or video file, in both modes and without the internet. Anybody can write or change a tag, so a tag proves nothing.</p>
+    <p>We tested the mark in the sound with recordings of 40 people reading in English. We count a number as read only when it is clear enough for the app to name it:</p>
+    <ul>
+      <li><strong>YouTube.</strong> We uploaded them in one video and downloaded it as its owner from YouTube Studio. The app named all 40 from one minute of speech, and 26 of 40 from the first 20 seconds. We did not test a copy that a stranger downloads or uploads again.</li>
+      <li><strong>MP3, AAC, Opus, and quiet music under the voice.</strong> From one minute of speech, judged in one piece, 39 or 40 of 40 were named, except with Opus at 48 kbit/s: 36 of 40. The app also judges shorter parts, and named at least as many.</li>
+      <li><strong>Cut to 10 seconds.</strong> Only 11 of 40 were named. Use at least 90 seconds of speech, and 180 seconds if the copy is strongly compressed.</li>
+      <li><strong>Speech made under a licence number.</strong> Only 15 voices, all made with ZONOS3-Mini: 12 in English and 3 in Ukrainian, about 90 seconds or more each. The app named the right number for all 15 after MP3, AAC and Opus, and for 10 of 15 when cut to 10 seconds.</li>
+      <li><strong>Not tested:</strong> the other voice models under a licence, other languages, other platforms, and recording the sound again with a microphone.</li>
+    </ul>
+    <p>With ordinary copies and cuts the app named no wrong number. It did name some in files that we made to deceive it, with several marks laid over each other or licences cut together exactly in step with the mark. If the app finds no mark, that does not mean that Mimvox was not used. The <a href="https://github.com/tarpetos/mimvox/blob/master/docs/mark-test.md">test of the mark</a> has all results and their limits.</p>
+    <p class="plain">The mark is evidence, not proof: a number can also come from somebody else, or from several marks laid over each other. It is not a lock, and it is not a registration of copyright. Its pattern is in the public source code of Mimvox, so someone with the skill can remove it or add another number.</p>
+  </details>
+
+  <details class="fold">
+    <summary><h2>What the app sends, and what we keep</h2></summary>
+    <p>Your texts, voices and files stay on your computer.</p>
+    <ul>
+      <li><strong>In Personal mode</strong> the app does not contact the licence server, unless you load or move a licence.</li>
+      <li><strong>When you switch Commercial mode on, and when the app starts with it chosen,</strong> it sends your licence file, which has your name, your number, the date and an internal id in it, a random id for the computer, the version of the app, and whether you want to move the licence. Like every web request, this also shows the server your internet address. The first time on a computer needs an answer. After that, a server that does not answer does not turn Commercial mode off.</li>
+      <li><strong>We keep</strong> your name, email address, order number, licence number, the id of the active computer, and dates. If a licence ends or is restored, we also keep the date and the reason. We keep the numbers of refunded orders. You give your card details to Stripe, not to us.</li>
+      <li><strong>In both modes</strong> the app also asks GitHub for a new version at each start. You can turn that off. If you open “Is it valid?” in “Check a file”, your browser sends the licence number to our website.</li>
+      <li><strong>The version from the Mac App Store</strong> sends Apple's record of the purchase instead of a name, or the email address and the mailed code if you sign in with a licence from this page. The <a href="https://hevlich.com/mimvox/privacy">privacy page</a> lists it all.</li>
+      <li><strong>Anyone who has a licence number</strong> can look up whether it is valid and the month it was issued. Your name is not shown.</li>
+    </ul>
+  </details>
+
+  <details class="fold">
+    <summary><h2>What stays your job</h2></summary>
+    <ul>
+      <li>You need the right to use the text: your own, in the public domain, or with the owner's permission.</li>
+      <li>You need the clear permission of every person whose voice you clone, and it has to cover commercial use.</li>
+      <li>You follow the law and the rules of the platform you publish on. In the EU you have to tell listeners that speech in a real person's voice was made by AI. The mark in the sound does not do that for you.</li>
+      <li>The voice models and other parts keep their own licences. We know of two, Mel-Band RoFormer (separates voices from music) and RMVPE (used for trained voices), that allow commercial use but were trained partly on data for non-commercial use. We do not say that all training data was cleared. You can work without both.</li>
+    </ul>
+  </details>
+
+  <details class="fold">
+    <summary><h2>Refunds</h2></summary>
+    <p>You can withdraw from the purchase within 14 days of the purchase, without giving a reason, and get everything you paid back, with the tax: <a href="https://hevlich.com/mimvox/licence/withdraw">Withdraw from contract</a>, use the <a href="https://github.com/tarpetos/mimvox/blob/master/COMMERCIAL-LICENSE.md#form-for-withdrawing-from-the-purchase">form in the licence text</a>, or write to <a href="mailto:mimvox@hevlich.com">mimvox@hevlich.com</a>.</p>
+    <p>After a full refund the licence ends, and you make nothing new for commercial use. Copies you had already sold and work you had already handed to a client may stay in use. Everything else from that time may no longer be used commercially, also what you published yourself: you take the audiobook off sale and stop earning money with the video. The app goes back to Personal mode the next time it asks the licence server. The rights that the law gives you as a consumer stay as they are.</p>
+    <p><strong>If something is faulty.</strong> If you buy as a consumer, the law gives you rights when the licence or the app does not work as described: write to <a href="mailto:mimvox@hevlich.com">mimvox@hevlich.com</a> about a fault that shows within two years of the purchase. We have to put it right; if we do not in a reasonable time, you can ask for a lower price or your money back. If we cannot agree, you can turn to the Czech Trade Inspection Authority for an out-of-court settlement: <a href="https://www.coi.gov.cz/informace-o-adr/">coi.gov.cz/informace-o-adr</a>.</p>
+    <p><strong>If you buy for your business,</strong> you cover claims made against us because of your texts, the voices and recordings you used, or a breach of the terms, and the courts of Prague decide disputes. This does not apply to consumers.</p>
+  </details>
+
+  <section class="card">
+    <h2>Before you buy</h2>
+    <p>Read the <a href="https://github.com/tarpetos/mimvox/blob/master/COMMERCIAL-LICENSE.md">full licence text</a>: it is what counts, this page is a summary. If you do not have Mimvox yet, <a href="https://github.com/tarpetos/mimvox/releases/latest">download it for free</a> and try it on your computer first.</p>
+    <form method="post" action="https://hevlich.com/mimvox/licence/buy"><button class="buy" type="submit">Buy a licence</button></form>
+    <p><strong>799 Kč including VAT</strong> if you buy from Czechia. Elsewhere <strong>$29 plus your country's VAT or sales tax</strong>. The checkout shows your exact total before you pay.</p>
+    <p><small>Seller: Taras Hevlich (tarpetos), sole trader, IČO 30209382, Rostislavova 1362/24, Nusle, 140 00 Praha 4, Czech Republic, registered in the Czech Trade Licensing Register. Questions: <a href="mailto:mimvox@hevlich.com">mimvox@hevlich.com</a>. General questions also on <a href="https://discord.gg/Vkcd8dRpQe">Discord</a>; it is public, so write about your own purchase by mail. <a href="https://hevlich.com/terms">General terms</a> · <a href="https://hevlich.com/privacy">Privacy</a></small></p>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <a href="./">Mimvox</a>
+    <a href="https://github.com/tarpetos/mimvox">GitHub</a>
+    <a href="https://github.com/tarpetos/mimvox/blob/master/COMMERCIAL-LICENSE.md">Licence text</a>
+    <a href="https://hevlich.com/terms">Terms</a>
+    <a href="https://hevlich.com/privacy">Privacy</a>
+    <a href="https://discord.gg/Vkcd8dRpQe">Discord</a>
+  </div>
+</footer>
+
+<script>
+(() => {
+  // The player loads from YouTube only once it is clicked.
+  for (const link of document.querySelectorAll(".video a")) {
+    link.addEventListener("click", (e) => {
+      if (e.ctrlKey || e.metaKey || e.shiftKey || e.button !== 0) return;
+      e.preventDefault();
+      const frame = document.createElement("iframe");
+      frame.src = `https://www.youtube-nocookie.com/embed/${new URL(link.href).searchParams.get("v")}?autoplay=1`;
+      frame.title = link.querySelector("img").alt;
+      frame.allow = "autoplay; encrypted-media; picture-in-picture; fullscreen";
+      frame.allowFullscreen = true;
+      link.replaceWith(frame);
+    });
+  }
+})();
+</script>
+</body>
+</html>

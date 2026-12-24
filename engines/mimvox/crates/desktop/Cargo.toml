@@ -1,0 +1,70 @@
+[package]
+name = "mimvox"
+version = "0.13.3"
+edition = "2024"
+description = "Clone your own voice and speak any text with it"
+license = "PolyForm-Noncommercial-1.0.0"
+publish = false
+
+[[bin]]
+name = "mimvox"
+path = "src/main.rs"
+
+[features]
+default = ["self-update"]
+self-update = ["dep:cargo-packager-updater"]
+# The Mac App Store build: `--no-default-features --features appstore`.
+appstore = ["mimvox-engine-client/appstore", "dep:reqwest", "dep:sha2", "dep:mimvox-storekit", "mimvox-storekit/appstore"]
+licence-dev = ["mimvox-licence/licence-dev"]
+
+[dependencies]
+# Rune is pre-release: pinned to a dev revision. Bump deliberately.
+rune = { git = "https://github.com/anomalyco/rune", rev = "2c23e0a197e7024dfa247111e3a484e9d9e5d1bb", features = ["tooling"] }
+mimvox-engine-client.workspace = true
+mimvox-api.workspace = true
+mimvox-licence.workspace = true
+# Serves the local HTTP API from inside the app (see src/ui/api.rs).
+tokio = { workspace = true, features = ["rt-multi-thread"] }
+anyhow = "1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sys-locale = "0.3"
+toml = "0.8"
+dirs = "6"
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
+dunce = "1"
+cpal = "0.15"
+hound = "3"
+# Native folder picker for the install location (onboarding).
+rfd = "0.15"
+# Self-update from the signed installers of each GitHub release (see src/update.rs).
+cargo-packager-updater = { version = "0.2.3", optional = true }
+# Unpacks the gzipped uv of the Linux installers (see src/ui/setuprun.rs).
+flate2 = "1"
+# Design's check that the text is in the language picked.
+fasttext = "0.8"
+
+[target.'cfg(windows)'.dependencies]
+# The seek strip, the player's knob in a small window of its own (see src/ui/seekstrip.rs).
+windows-sys = { version = "0.59", features = ["Win32_Foundation", "Win32_System_Threading", "Win32_UI_WindowsAndMessaging", "Win32_Graphics_Gdi", "Win32_System_LibraryLoader"] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+# Opens and shows files through NSWorkspace: the App Store build's sandbox does not let it start `open`.
+objc2 = "0.6"
+objc2-app-kit = { version = "0.3.2", default-features = false, features = ["std", "NSWorkspace"] }
+objc2-foundation = { version = "0.3.2", default-features = false, features = ["std", "NSURL", "NSString", "NSArray", "NSProcessInfo", "NSObject"] }
+# The App Store build's model downloads (see src/weights.rs).
+reqwest = { version = "0.12.28", optional = true, default-features = false, features = ["rustls-tls-native-roots", "blocking", "system-proxy"] }
+sha2 = { version = "0.10", optional = true }
+mimvox-storekit = { workspace = true, optional = true }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+# Marks the AppImage runtime's descriptors close-on-exec (see keep_appimage_fds_to_self in src/main.rs).
+libc = "0.2"
+
+[dev-dependencies]
+mimvox-licence = { workspace = true, features = ["sign"] }
+
+[build-dependencies]
+# Embeds assets/icon.ico (and version info) into the Windows executable; build.rs does nothing on other targets.
+winresource = "0.1"

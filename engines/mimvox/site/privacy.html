@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mimvox privacy policy</title>
+<meta name="description" content="What Mimvox sends, what we keep, and how to delete it.">
+<meta name="color-scheme" content="dark">
+<link rel="icon" href="icon.png">
+<link rel="canonical" href="https://hevlich.com/mimvox/privacy">
+<style>
+:root{--bg:#070c13;--panel:rgba(22,34,52,.55);--rim:rgba(156,210,255,.16);--ink:#eef3f9;--dim:#afbbcb;--accent:#9cd2ff;--on-accent:#08111b}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:radial-gradient(900px 500px at 15% -5%,rgba(79,163,245,.18),transparent 60%),radial-gradient(800px 600px at 95% 10%,rgba(64,160,170,.12),transparent 60%),linear-gradient(#0b131f,#070c13) fixed;color:var(--ink);font:16px/1.6 system-ui,-apple-system,"Segoe UI","Noto Sans",Ubuntu,Roboto,sans-serif;overflow-wrap:break-word}
+main{max-width:920px;margin:0 auto;padding:48px 20px 80px}
+h1{font-size:clamp(30px,5vw,44px);line-height:1.1;margin:0 0 14px;text-wrap:balance}
+h2{font-size:22px;margin:0 0 10px}
+p{margin:0 0 12px}
+section>:last-child{margin-bottom:0}
+.lede{color:var(--dim);font-size:19px;max-width:60ch}
+section{margin:32px 0}
+.card p,.card li{text-align:justify;hyphens:auto}
+.card{background:var(--panel);border:1px solid var(--rim);border-radius:22px;padding:24px 26px}
+ul{margin:0 0 12px;padding-left:1.1em}li{margin-bottom:8px}
+.plain{border-left:3px solid var(--accent);padding:4px 0 4px 16px;margin:28px 0;color:var(--dim)}
+.buy{display:inline-block;margin:10px 0;padding:13px 26px;border-radius:999px;background:linear-gradient(#aedaff,#5faaf0);color:#08111b;box-shadow:0 10px 40px rgba(79,163,245,.4),inset 0 1px 0 rgba(255,255,255,.5);font-weight:650;font-size:18px;text-decoration:none;border:0;font-family:inherit;cursor:pointer}
+.buy:hover{filter:brightness(1.1)}
+small{color:var(--dim)}
+a{color:var(--accent)}
+a:focus-visible{outline:3px solid var(--ink);outline-offset:3px;border-radius:4px}
+.buy:focus-visible{border-radius:999px}
+.flow{display:block;width:100%;height:auto;margin:28px 0 8px}
+.guide,.steps,.cases{display:grid;grid-template-columns:repeat(2,1fr);gap:16px;padding:0;list-style:none}
+.guide{margin:16px 0 0}.steps{margin:16px 0 0}.cases{margin:0}
+.guide li,.steps li,.cases li{background:var(--panel);border:1px solid var(--rim);border-radius:16px;padding:18px 20px;margin:0}
+.guide li{display:flex;flex-direction:column;gap:14px}
+.shot{display:block;width:100%;height:190px;border-radius:10px;background:rgba(0,0,0,.28)}
+.guide p,.steps li{position:relative;margin:0;padding-left:42px;color:var(--dim);font-size:15.5px;min-height:30px}
+.guide p{margin:auto 0;display:flow-root}
+.steps li{padding:18px 20px 18px 62px}
+.guide strong{color:var(--ink)}
+.n{position:absolute;left:0;top:50%;transform:translateY(-50%);display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--accent);color:var(--on-accent);font-weight:700;font-size:16px}
+.steps .n{left:20px}
+.steps b{display:block;color:var(--ink);margin-bottom:2px;font-size:16px}
+.note{color:var(--dim);font-size:15px;margin-top:16px}
+.cases b{display:block;margin-bottom:4px}.cases span{color:var(--dim)}
+@media(max-width:640px){.steps,.cases,.guide{grid-template-columns:1fr}}
+header.top{position:sticky;top:0;z-index:5;backdrop-filter:blur(14px);background:rgba(7,12,19,.6);border-bottom:1px solid var(--rim)}
+header.top .wrap{display:flex;align-items:center;gap:24px;height:64px;max-width:1080px;margin:0 auto;padding:0 24px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:19px;color:var(--ink);text-decoration:none}
+.brand img{width:32px;height:32px;border-radius:8px}
+nav{margin-left:auto;display:flex;gap:22px;font-size:15px}
+nav a{color:var(--dim);white-space:nowrap;text-decoration:none}
+nav a:hover{color:var(--ink)}
+.hero{text-align:center;padding:16px 0 8px}
+.hero img{width:96px;height:96px;filter:drop-shadow(0 12px 40px rgba(79,163,245,.35))}
+.hero h1{margin:20px 0 16px;letter-spacing:-.02em}
+.hero .lede{max-width:720px;margin:0 auto}
+footer{border-top:1px solid var(--rim);padding:32px 0 48px;color:var(--dim);font-size:14px}
+footer .wrap{display:flex;flex-wrap:wrap;gap:18px;max-width:1080px;margin:0 auto;padding:0 24px}
+footer a{text-decoration:none}
+a{text-decoration:none}a:hover{text-decoration:underline}
+.go:hover,.buy:hover,.brand:hover,nav a:hover{text-decoration:none}
+.go:hover,.buy:hover{filter:brightness(1.06)}
+@media(max-width:700px){nav{display:none}.card p,.card li{text-align:left}}
+table{border-collapse:collapse;width:100%}th,td{text-align:left;vertical-align:top;padding:8px 12px 8px 0;border-bottom:1px solid var(--rim)}th{color:var(--dim);font-weight:600}h2{margin-top:0}
+@media(max-width:640px){th,td{display:block;border:0;padding:2px 0}td:last-child{border-bottom:1px solid var(--rim);padding-bottom:10px}}
+</style>
+</head>
+<body>
+<main>
+  <div class="hero">
+    <img src="icon.png" alt="Mimvox">
+    <h1>Mimvox privacy policy</h1>
+    <p class="lede">Your texts, voices, recordings and files stay on your computer. This page says what does leave it, and when. Valid from 19 December 2026.</p>
+  </div>
+
+  <section class="card">
+    <h2>What stays on your computer</h2>
+    <ul>
+      <li><strong>Everything you put in and make:</strong> texts, books, recordings, voices, trained voices, videos, translations and the finished files. The voice models run on your computer. We never receive any of it.</li>
+      <li><strong>The microphone</strong> is used only while you record a voice or check the level, after your system has asked you. The recording is saved in Mimvox's folder on your computer.</li>
+      <li><strong>No tracking.</strong> The app has no ads and no analytics, and it sends us no usage or crash reports.</li>
+    </ul>
+  </section>
+
+  <section class="card">
+    <h2>What the app sends, and when</h2>
+    <p>Every request on the internet shows the other side your internet address (IP address).</p>
+    <table>
+      <tr><th>When</th><th>To whom</th><th>What</th></tr>
+      <tr><td>You download a voice model or another module</td><td>The host of that model: Hugging Face, GitHub, the Python package index, and the sites that host single models or tools</td><td>The name of the file. No account and nothing about you</td></tr>
+      <tr><td>You switch Commercial mode on, or the app starts in it, with a licence from our website</td><td>Our licence server</td><td>The licence file (your name, licence number, date and an internal id), a random number that stands for the computer, and the version of the app</td></tr>
+      <tr><td>You open “Is it valid?” in “Check a file”</td><td>Our website, in your browser</td><td>The licence number that was found</td></tr>
+    </table>
+  </section>
+
+  <section class="card">
+    <h2>The version from the Mac App Store</h2>
+    <ul>
+      <li><strong>Downloading the app and buying the licence</strong> is between you and Apple. Apple takes the payment. It does not tell us your name, your email address or your card. Apple's policy: <a href="https://www.apple.com/legal/privacy/">apple.com/legal/privacy</a>.</li>
+      <li><strong>After a purchase,</strong> each time you switch Commercial mode on and each time the app starts in it, the app sends our licence server Apple's signed record of the purchase and, once you have one, the licence file with your number. The server answers with the number, or says that Apple refunded the purchase. Commercial mode does not wait for the answer.</li>
+      <li><strong>We keep of a purchase:</strong> Apple's purchase number, the date, the country of the store, the price and our licence number, and the date of a refund. No name and no address. Apple tells our server about sales and refunds too, with the same data.</li>
+      <li><strong>If you sign in with a licence from our website,</strong> the app sends the email address you type, then the code from the email, and then the same as the licence check above. The app does not save the address. The server keeps the code for 10 minutes and the number of codes you asked for, for one day at most.</li>
+      <li><strong>If you save a licence file</strong> and use it in Mimvox on another computer, that computer sends what is in the table above. The file has no name in it.</li>
+    </ul>
+  </section>
+
+  <section class="card">
+    <h2>The version from our website</h2>
+    <ul>
+      <li>At each start it asks GitHub whether there is a new version. You can turn that off in the Updates window.</li>
+      <li>Licences are bought on our website. What we keep of such a purchase is in the <a href="https://hevlich.com/privacy">privacy policy of hevlich.com</a>.</li>
+    </ul>
+  </section>
+
+  <section class="card">
+    <h2>Your licence number in what you make</h2>
+    <p>Speech made in Commercial mode carries your licence number in the sound and in the file. Anyone who has the number can look up whether it is valid and in which month it was issued. The page shows no name. The number is the same in all your files, so it can connect them with each other.</p>
+  </section>
+
+  <section class="card">
+    <h2>Why, how long, and who helps us</h2>
+    <ul>
+      <li><strong>Why:</strong> to carry out the contract with you (GDPR article 6(1)(b)): give you a number, keep a website licence on one computer at a time and end a licence that was refunded. For keeping proof of what was sold and for keeping the server secure, our legitimate interest (article 6(1)(f)).</li>
+      <li><strong>How long:</strong> the data of a licence for as long as the licence is valid. 30 days after a website licence ends, the name, the email address and the number of the computer are deleted. What stays is the licence number, the order or purchase number, and when and why it ended, so that it cannot be used again. Backups are encrypted and kept for up to 30 days more. The licence server does not keep your internet address.</li>
+      <li><strong>Who helps us:</strong> DigitalOcean runs the licence server, in Frankfurt, Germany. Resend sends the emails with the codes, through servers in the EU. GitHub hosts this page. We sell no data and give it to nobody else, unless the law makes us.</li>
+    </ul>
+  </section>
+
+  <section class="card">
+    <h2>Deleting your data</h2>
+    <ul>
+      <li><strong>On your computer:</strong> delete single voices, recordings and results in the app. To delete everything, delete the app and its folder; Settings, “Data folder”, shows where it is.</li>
+      <li><strong>With us:</strong> write to <a href="mailto:mimvox@hevlich.com">mimvox@hevlich.com</a>. For an App Store purchase we need the licence number, because we have no name to look for.</li>
+    </ul>
+  </section>
+
+  <section class="card">
+    <h2>Children</h2>
+    <p>Mimvox is not made for children, and we do not knowingly keep data about them.</p>
+  </section>
+
+  <section class="card">
+    <h2>Your rights, and who is responsible</h2>
+    <p>You can ask to see, correct, delete or receive a copy of your data, or to limit its use. You can object at any time to what we do on the ground of our legitimate interest. Write to <a href="mailto:mimvox@hevlich.com">mimvox@hevlich.com</a>. You can also complain to the Czech Office for Personal Data Protection, <a href="https://uoou.gov.cz/">uoou.gov.cz</a>.</p>
+    <p>Responsible: Taras Hevlich, IČO 30209382, Rostislavova 1362/24, Nusle, 140 00 Praha 4, Czech Republic. Vadym Hevlich publishes the App Store version for him and sees Apple's sales reports, which name no buyers.</p>
+    <p>If this policy changes, the new text is here with a new date.</p>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <a href="https://hevlich.com/mimvox/app-store-support">Help for the App Store version</a>
+    <a href="https://hevlich.com/mimvox/privacy">Mimvox privacy policy</a>
+    <a href="mailto:mimvox@hevlich.com">mimvox@hevlich.com</a>
+  </div>
+</footer>
+</body>
+</html>

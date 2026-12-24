@@ -1,0 +1,411 @@
+//! The frame pass a renderer records into, and how it splits at a backdrop slot: the pass
+//! ends, its target is copied into a pooled texture, and a new pass re-opens with `LoadOp::Load`.
+use super::*;
+
+pub(super) struct Backdrop {
+    pub(super) format: wgpu::TextureFormat,
+    pub(super) texture: wgpu::Texture,
+    pub(super) view: wgpu::TextureView,
+    /// Where its first texel sits in the window, in device pixels: `[0, 0]` for a copy of the
+    /// whole target, the corner of the frame's blurred regions for one that holds only those.
+    pub(super) origin: [u32; 2],
+}
+
+/// A backdrop that holds only blurred regions is sized in these steps, so a region that grows or
+/// moves by a few pixels makes no texture.
+pub(super) const BACKDROP_STEP: u32 = 64;
+
+/// The pass a frame records into. Only a pass the renderer opened itself can end mid-frame
+/// (`split`): the caller's own `draw_range` pass has no encoder to copy its target and re-open it.
+#[allow(clippy::large_enum_variant, reason = "one pass per scope, opened and ended in the same frame; boxing would put the pass behind a pointer on the hot path")]
+pub(super) enum ActivePass<'a, 'p> {
+    /// A pass the caller opened and will end: it carries no encoder.
+    Borrowed {
+        pass: &'a mut wgpu::RenderPass<'p>,
+        /// The scissor a scope set (`None`: the whole target), restored after a nested scope.
+        scissor: Option<[u32; 4]>,
+        /// What every scissor stays inside: the part of the target a frame redraws
+        /// (`Renderer::draw_damaged`).
+        bound: Option<[u32; 4]>,
+    },
+    /// A pass this renderer opened along with its encoder and target.
+    Owned(OpenPass<'a, 'p>),
+    /// Held only between `split` ending the pass and re-opening it, while the encoder copies the
+    /// target and runs the hook.
+    Parked,
+}
+
+/// An owned pass, with everything a re-opened pass restores.
+pub(super) struct OpenPass<'a, 'p> {
+    pass: wgpu::RenderPass<'p>,
+    encoder: &'a mut wgpu::CommandEncoder,
+    view: &'a wgpu::TextureView,
+    /// The scissor a scope set (`None`: the whole target), restored when the pass re-opens.
+    scissor: Option<[u32; 4]>,
+    /// The frame pass's timestamp writes: a re-opened pass writes the end index again.
+    timestamps: Option<wgpu::RenderPassTimestampWrites<'a>>,
+    /// Whether every destination pixel in `view` is guaranteed to have `alpha == 1.0`.
+    opaque: bool,
+}
+
+impl<'a, 'p> ActivePass<'a, 'p> {
+    pub(super) fn borrowed(pass: &'a mut wgpu::RenderPass<'p>) -> Self {
+        ActivePass::Borrowed { pass, scissor: None, bound: None }
+    }
+
+    /// A caller's pass whose scissors all stay inside `bound` (`[x, y, width, height]`).
+    pub(super) fn borrowed_within(pass: &'a mut wgpu::RenderPass<'p>, bound: [u32; 4]) -> Self {
+        ActivePass::Borrowed { pass, scissor: None, bound: Some(bound) }
+    }
+
+    pub(super) fn owned(
+        pass: wgpu::RenderPass<'p>,
+        encoder: &'a mut wgpu::CommandEncoder,
+        view: &'a wgpu::TextureView,
+    ) -> Self {
+        Self::owned_timed(pass, encoder, view, None)
+    }
+
+    pub(super) fn owned_timed(
+        pass: wgpu::RenderPass<'p>,
+        encoder: &'a mut wgpu::CommandEncoder,
+        view: &'a wgpu::TextureView,
+        timestamps: Option<wgpu::RenderPassTimestampWrites<'a>>,
+    ) -> Self {
+        ActivePass::Owned(OpenPass { pass, encoder, view, scissor: None, timestamps, opaque: false })
+    }
+
+    /// Marks whether every destination pixel already in the pass's target has `alpha == 1.0`.
+    pub(super) fn with_opaque(mut self, opaque: bool) -> Self {
+        if let ActivePass::Owned(owned) = &mut self { owned.opaque = opaque; }
+        self
+    }
+
+    /// Whether every destination pixel in the target is still guaranteed to have `alpha == 1.0`.
+    pub(super) fn is_opaque(&self) -> bool {
+        matches!(self, ActivePass::Owned(owned) if owned.opaque)
+    }
+
+    /// Clears the opaque guarantee after an external effect hook draws into the target.
+    pub(super) fn mark_translucent(&mut self) {
+        if let ActivePass::Owned(owned) = self { owned.opaque = false; }
+    }
+
+    /// Sets the scissor to `rect` (`[x, y, width, height]`), or to the whole `size` target.
+    pub(super) fn set_scissor(&mut self, rect: Option<[u32; 4]>, size: [u32; 2]) {
+        let bound = match self {
+            ActivePass::Borrowed { scissor, bound, .. } => { *scissor = rect; *bound }
+            ActivePass::Owned(owned) => { owned.scissor = rect; None }
+            ActivePass::Parked => None,
+        };
+        let [x, y, w, h] = rect.unwrap_or([0, 0, size[0], size[1]]);
+        let [x, y, w, h] = match bound {
+            Some([bx, by, bw, bh]) => {
+                let (x0, y0) = (x.max(bx), y.max(by));
+                let (x1, y1) = ((x + w).min(bx + bw).max(x0), (y + h).min(by + bh).max(y0));
+                [x0, y0, x1 - x0, y1 - y0]
+            }
+            None => [x, y, w, h],
+        };
+        self.set_scissor_rect(x, y, w, h);
+    }
+
+    /// The rectangle every scissor stays inside (`borrowed_within`), if any.
+    pub(super) fn bound(&self) -> Option<[u32; 4]> {
+        match self {
+            ActivePass::Borrowed { bound, .. } => *bound,
+            ActivePass::Owned(_) | ActivePass::Parked => None,
+        }
+    }
+
+    pub(super) fn scissor(&self) -> Option<[u32; 4]> {
+        match self {
+            ActivePass::Borrowed { scissor, .. } => *scissor,
+            ActivePass::Owned(owned) => owned.scissor,
+            ActivePass::Parked => None,
+        }
+    }
+
+    /// Whether this pass has an encoder and a target that can be copied, so `split` can end it.
+    fn splittable(&self) -> bool {
+        match self {
+            ActivePass::Owned(owned) => owned.view.texture().usage().contains(wgpu::TextureUsages::COPY_SRC),
+            ActivePass::Borrowed { .. } | ActivePass::Parked => false,
+        }
+    }
+
+    /// Takes the owned pass out of `self`, leaving it `Parked`; puts a borrowed pass back and
+    /// returns `None` for it.
+    fn take(&mut self) -> Option<OpenPass<'a, 'p>> {
+        match std::mem::replace(self, ActivePass::Parked) {
+            ActivePass::Owned(owned) => Some(owned),
+            other => {
+                *self = other;
+                None
+            }
+        }
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub(super) fn split_for_backdrop<'r>(
+        &mut self,
+        renderer: &'r Renderer,
+        at: u32,
+        instance: &Instance,
+        format: wgpu::TextureFormat,
+        origin: [f32; 2],
+        size: [u32; 2],
+        in_layer: bool,
+        scissor: [u32; 4],
+        hook: &mut EffectBackdropHook<'_>,
+    ) -> Option<&'r wgpu::TextureView> {
+        let bd = self.split(renderer, format, origin, size, in_layer, None, |encoder, bd| {
+            let site = EffectSite {
+                index: at,
+                instance,
+                mark: super::effect_mark(instance),
+                data: instance.uv,
+                scale: instance.params[3],
+                opacity: instance.fill[3],
+                slant: instance.border[2],
+                format,
+                origin,
+                size,
+                scissor,
+                in_layer,
+                srgb_blend: renderer.srgb_blend,
+                backdrop: Some(&bd.view),
+                fade_stops: renderer.fade_stops,
+            };
+            hook(EffectPhase::Backdrop(encoder), &site);
+        })?;
+        Some(&bd.view)
+    }
+
+    /// Ends the pass, copies its target into the pooled backdrop of `format` (all of it, or
+    /// only `copy`, a window device-pixel rect `[x0, y0, x1, y1]`), runs `then` on the encoder,
+    /// and re-opens the pass with `LoadOp::Load`. `None` when the pass is borrowed, its target
+    /// lacks `COPY_SRC`, or no backdrop of `format` is pooled.
+    #[allow(clippy::too_many_arguments)]
+    pub(super) fn split<'r>(
+        &mut self,
+        renderer: &'r Renderer,
+        format: wgpu::TextureFormat,
+        origin: [f32; 2],
+        size: [u32; 2],
+        in_layer: bool,
+        copy: Option<[f32; 4]>,
+        then: impl FnOnce(&mut wgpu::CommandEncoder, &'r Backdrop),
+    ) -> Option<&'r Backdrop> {
+        if !self.splittable() { return None; }
+        let bd = renderer.backdrops.iter().find(|b| b.format == format)?;
+        let OpenPass { pass, encoder, view, scissor, timestamps, opaque } = self.take()?;
+        // The pass ends here: the encoder is free until it re-opens below.
+        drop(pass);
+        let (vw, vh) = (bd.texture.width(), bd.texture.height());
+        if in_layer {
+            let _clear = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                label: Some("backdrop clear"),
+                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                    view: &bd.view,
+                    depth_slice: None,
+                    resolve_target: None,
+                    ops: wgpu::Operations { load: wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT), store: wgpu::StoreOp::Store },
+                })],
+                depth_stencil_attachment: None,
+                timestamp_writes: None,
+                occlusion_query_set: None,
+                multiview_mask: None,
+            });
+        }
+        let src_tex = view.texture();
+        let (src_x, src_y, dst_x, dst_y, copy_w, copy_h) = match copy {
+            None => {
+                let src_x = (-origin[0]).max(0.0) as u32;
+                let src_y = (-origin[1]).max(0.0) as u32;
+                let dst_x = origin[0].max(0.0) as u32;
+                let dst_y = origin[1].max(0.0) as u32;
+                let copy_w = size[0].min(src_tex.width()).saturating_sub(src_x).min(vw.saturating_sub(dst_x));
+                let copy_h = size[1].min(src_tex.height()).saturating_sub(src_y).min(vh.saturating_sub(dst_y));
+                (src_x, src_y, dst_x, dst_y, copy_w, copy_h)
+            }
+            Some(r) => {
+                // The backdrop covers the window from `at` for `dst` pixels.
+                let span = |lo: f32, hi: f32, o: f32, src: u32, at: u32, dst: u32| {
+                    let lo = lo.floor().max(o.ceil()).max(at as f32);
+                    let hi = hi.ceil().min(o + src as f32).min((at + dst) as f32);
+                    (lo, (hi - lo).max(0.0) as u32)
+                };
+                let (x, w) = span(r[0], r[2], origin[0], size[0].min(src_tex.width()), bd.origin[0], vw);
+                let (y, h) = span(r[1], r[3], origin[1], size[1].min(src_tex.height()), bd.origin[1], vh);
+                ((x - origin[0].ceil()) as u32, (y - origin[1].ceil()) as u32, x as u32 - bd.origin[0], y as u32 - bd.origin[1], w, h)
+            }
+        };
+        if copy_w > 0 && copy_h > 0 {
+            encoder.copy_texture_to_texture(
+                wgpu::TexelCopyTextureInfo {
+                    texture: src_tex,
+                    mip_level: 0,
+                    origin: wgpu::Origin3d { x: src_x, y: src_y, z: 0 },
+                    aspect: wgpu::TextureAspect::All,
+                },
+                wgpu::TexelCopyTextureInfo {
+                    texture: &bd.texture,
+                    mip_level: 0,
+                    origin: wgpu::Origin3d { x: dst_x, y: dst_y, z: 0 },
+                    aspect: wgpu::TextureAspect::All,
+                },
+                wgpu::Extent3d { width: copy_w, height: copy_h, depth_or_array_layers: 1 },
+            );
+        }
+        then(&mut *encoder, bd);
+        let mut next = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+            label: Some(if in_layer { "isolated group" } else { "frame" }),
+            color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                view,
+                depth_slice: None,
+                resolve_target: None,
+                ops: wgpu::Operations { load: wgpu::LoadOp::Load, store: wgpu::StoreOp::Store },
+            })],
+            depth_stencil_attachment: None,
+            timestamp_writes: timestamps.as_ref().filter(|t| t.end_of_pass_write_index.is_some()).map(|t| wgpu::RenderPassTimestampWrites {
+                query_set: t.query_set,
+                beginning_of_pass_write_index: None,
+                end_of_pass_write_index: t.end_of_pass_write_index,
+            }),
+            occlusion_query_set: None,
+            multiview_mask: None,
+        }).forget_lifetime();
+        let vw = size[0].min(src_tex.width());
+        let vh = size[1].min(src_tex.height());
+        if vw > 0 && vh > 0 {
+            next.set_viewport(0.0, 0.0, vw as f32, vh as f32, 0.0, 1.0);
+            match scissor {
+                Some([x, y, w, h]) => next.set_scissor_rect(x, y, w, h),
+                None => next.set_scissor_rect(0, 0, vw, vh),
+            }
+        }
+        *self = ActivePass::Owned(OpenPass { pass: next, encoder, view, scissor, timestamps, opaque });
+        Some(bd)
+    }
+}
+
+impl<'p> std::ops::Deref for ActivePass<'_, 'p> {
+    type Target = wgpu::RenderPass<'p>;
+    fn deref(&self) -> &Self::Target {
+        match self {
+            ActivePass::Borrowed { pass, .. } => pass,
+            ActivePass::Owned(owned) => &owned.pass,
+            ActivePass::Parked => panic!("no active pass: split ended the pass"),
+        }
+    }
+}
+
+impl<'p> std::ops::DerefMut for ActivePass<'_, 'p> {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        match self {
+            ActivePass::Borrowed { pass, .. } => pass,
+            ActivePass::Owned(owned) => &mut owned.pass,
+            ActivePass::Parked => panic!("no active pass: split ended the pass"),
+        }
+    }
+}
+
+impl Renderer {
+    /// Effect slots prepared for this frame (`El::effect`), with each slot's resolved pass
+    /// `origin`, `size`, `format`, `in_layer`, `scale`, `mark`, and `data` available after
+    /// `prepare` and before opening any render pass (`draw_with` / `encode_layers_with`).
+    ///
+    /// Use this when a compositor runs compute or offscreen passes before `draw_with` and needs
+    /// to know whether a slot sits inside an isolated layer (and that layer's window-pixel
+    /// `origin` and `size`) without requesting `El::effect_backdrop(true)`. Slots inside
+    /// skipped or cached layers, internal backdrop-blur records, and slots clipped empty are
+    /// omitted, matching the slots `encode_layers_with` and `draw_with` will visit.
+    /// `EffectSite::backdrop` is always `None` here.
+    pub fn effect_sites(&self) -> Vec<EffectSite<'_>> {
+        let mut out = Vec::new();
+        let edge = |v: f32, o: f32, max: u32| (v - o).clamp(0.0, max as f32) as u32;
+        for (at, instance) in &self.effects {
+            if instance.kind() == Some(Kind::BackdropBlur) {
+                continue;
+            }
+            let Some((target, inline_clip)) = self.effect_target(*at) else { continue };
+            let (origin, size) = self.target_frame(target);
+            if let Some(ic) = inline_clip {
+                let (ix0, iy0) = (edge(ic[0].floor(), origin[0], size[0]), edge(ic[1].floor(), origin[1], size[1]));
+                let (ix1, iy1) = (edge(ic[2].ceil(), origin[0], size[0]), edge(ic[3].ceil(), origin[1], size[1]));
+                if ix1 <= ix0 || iy1 <= iy0 { continue; }
+            }
+            let c = instance.clip;
+            let (x0, y0) = (edge(c[0].floor(), origin[0], size[0]), edge(c[1].floor(), origin[1], size[1]));
+            let (x1, y1) = (edge(c[2].ceil(), origin[0], size[0]), edge(c[3].ceil(), origin[1], size[1]));
+            if x1 <= x0 || y1 <= y0 { continue; }
+            let format = if target.is_some() { layers::FORMAT } else { self.format };
+            out.push(EffectSite {
+                index: *at,
+                instance,
+                mark: super::effect_mark(instance),
+                data: instance.uv,
+                scale: instance.params[3],
+                opacity: instance.fill[3],
+                slant: instance.border[2],
+                format,
+                origin,
+                size,
+                scissor: [x0, y0, x1 - x0, y1 - y0],
+                in_layer: target.is_some(),
+                srgb_blend: self.srgb_blend,
+                backdrop: None,
+                fade_stops: self.fade_stops,
+            });
+        }
+        out
+    }
+
+    /// The pooled backdrop of `format` sits at `origin` in the window and is `size` device
+    /// pixels (`Renderer::backdrop_frame`): kept when it has that size, made again otherwise.
+    pub(super) fn ensure_backdrop(&mut self, device: &wgpu::Device, format: wgpu::TextureFormat, origin: [u32; 2], size: [u32; 2]) {
+        if let Some(b) = self.backdrops.iter_mut().find(|b| b.format == format)
+            && [b.texture.width(), b.texture.height()] == size
+        {
+            b.origin = origin;
+            return;
+        }
+        let (width, height) = (size[0].max(1), size[1].max(1));
+        let texture = device.create_texture(&wgpu::TextureDescriptor {
+            label: Some("effect backdrop"),
+            size: wgpu::Extent3d { width, height, depth_or_array_layers: 1 },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format,
+            usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST | wgpu::TextureUsages::COPY_SRC | wgpu::TextureUsages::RENDER_ATTACHMENT,
+            view_formats: &[],
+        });
+        let view = texture.create_view(&Default::default());
+        if let Some(blur) = &mut self.backdrop_blur { blur.bind_backdrop(device, format, &view); }
+        if let Some(b) = self.backdrops.iter_mut().find(|b| b.format == format) {
+            *b = Backdrop { format, texture, view, origin };
+        } else {
+            self.backdrops.push(Backdrop { format, texture, view, origin });
+        }
+    }
+}
+
+/// Restricts a root render pass to the top-left `viewport` sub-rectangle when rendering into a
+/// larger capacited target texture (such as the Windows drag-resize shared texture ring). No-op
+/// when the target texture matches `viewport`.
+pub(super) fn apply_subrect_viewport(
+    pass: &mut wgpu::RenderPass<'_>,
+    view: &wgpu::TextureView,
+    viewport: [u32; 2],
+) {
+    let [vw, vh] = viewport;
+    let tex = view.texture();
+    if vw > 0 && vh > 0 && (vw != tex.width() || vh != tex.height()) {
+        let vw = vw.min(tex.width());
+        let vh = vh.min(tex.height());
+        pass.set_viewport(0.0, 0.0, vw as f32, vh as f32, 0.0, 1.0);
+        pass.set_scissor_rect(0, 0, vw, vh);
+    }
+}

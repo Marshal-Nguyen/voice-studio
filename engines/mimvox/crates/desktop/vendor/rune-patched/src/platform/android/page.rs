@@ -1,0 +1,657 @@
+//! Type-erased page runtime entry owned by [`PageStack`](super::stack::PageStack).
+
+#[cfg(target_os = "android")]
+use std::sync::{Arc, Mutex};
+
+use crate::app::{CloseResponse, WindowRequests};
+#[cfg(target_os = "android")]
+use crate::frame::clock::FrameClock;
+#[cfg(target_os = "android")]
+use crate::platform::embed::EmbedFrame;
+#[cfg(test)]
+use crate::runtime::HostRuntime;
+#[cfg(test)]
+use crate::runtime::RuntimeCore;
+use crate::runtime::Waker;
+#[cfg(target_os = "android")]
+use crate::runtime::selection::touch_ui::{Handle, TouchSelectionSnapshot};
+use crate::window::WindowHandle;
+#[cfg(target_os = "android")]
+use crate::Haptic;
+#[cfg(any(target_os = "android", test))]
+use crate::KeyEvent;
+use crate::{ColorScheme, TouchPhase};
+
+#[cfg(target_os = "android")]
+use super::document::Document;
+#[cfg(target_os = "android")]
+use super::editor::{self, EditorSnapshot};
+#[cfg(target_os = "android")]
+use super::host::ViewBridge;
+#[cfg(target_os = "android")]
+use super::ime_window::{self, ImeEdit, ImeWindow, WindowSync};
+#[cfg(target_os = "android")]
+use super::input::{self, TextInputAction};
+#[cfg(target_os = "android")]
+use super::picker::{self, PickAnswer, PickStep};
+#[cfg(target_os = "android")]
+use super::presence::{self, PresenceStep};
+#[cfg(target_os = "android")]
+use super::selection::ToolbarActions;
+#[cfg(target_os = "android")]
+use super::surface::AndroidSurface;
+
+mod entry;
+
+pub(super) use entry::PageShellAction;
+pub(crate) use entry::{PageEntry, StackEnv};
+use entry::TypedPage;
+
+pub(super) trait AndroidPage {
+    fn key(&self) -> &str;
+    fn keep_running(&self) -> bool;
+    fn start_visible(&self) -> bool;
+    fn transparent(&self) -> bool;
+    fn handle(&self) -> &WindowHandle;
+    fn connect_shared(&mut self, wake: Waker);
+    fn ensure_runtime(&mut self, env: StackEnv, wake: &Waker);
+    fn sync_env(&mut self, env: StackEnv);
+    fn set_color_scheme(&mut self, scheme: ColorScheme, system_dark: bool);
+    #[cfg(target_os = "android")]
+    fn srgb_blend(&self) -> bool;
+    fn announce_created(&mut self);
+    fn set_active(
+        &mut self,
+        active: bool,
+        host_visible: bool,
+        host_focused: bool,
+        env: StackEnv,
+        wake: &Waker,
+    );
+    fn set_host_visible(&mut self, visible: bool);
+    fn set_host_focused(&mut self, focused: bool);
+    fn mark_closed(&mut self);
+    fn drain_shared(&mut self, env: StackEnv, wake: &Waker) -> WindowRequests;
+    fn has_pending_shared_windows(&self) -> bool;
+    fn take_pending_shared_windows(&mut self) -> Vec<crate::AnyWindowSpec>;
+    fn take_shell_action(&mut self) -> PageShellAction;
+    fn dispatch_escape(&mut self, env: StackEnv, wake: &Waker) -> bool;
+    fn run_on_close_request(&mut self, env: StackEnv, wake: &Waker) -> Option<CloseResponse>;
+    fn run_on_close(&mut self, env: StackEnv, wake: &Waker);
+    #[allow(clippy::too_many_arguments)]
+    fn touch(
+        &mut self,
+        id: u64,
+        phase: TouchPhase,
+        x: f32,
+        y: f32,
+        time_secs: f64,
+        env: StackEnv,
+        wake: &Waker,
+    );
+    #[cfg(target_os = "android")]
+    fn take_haptics(&mut self) -> Vec<Haptic>;
+    #[cfg(target_os = "android")]
+    fn take_file_pick(&mut self) -> PickStep;
+    #[cfg(target_os = "android")]
+    fn deliver_file_pick(
+        &mut self,
+        id: u64,
+        answer: PickAnswer,
+        bridge: &Arc<Mutex<Option<ViewBridge>>>,
+    );
+    fn cancel_file_dialogs(&mut self);
+    #[cfg(target_os = "android")]
+    fn take_user_presence(&mut self) -> PresenceStep;
+    #[cfg(target_os = "android")]
+    fn deliver_user_presence(&mut self, id: u64, result: crate::UserPresenceResult);
+    fn cancel_user_presence(&mut self);
+    #[cfg(target_os = "android")]
+    fn media_keys(&self) -> bool;
+    #[cfg(target_os = "android")]
+    fn text_input(&mut self, action: TextInputAction, env: StackEnv, wake: &Waker) -> bool;
+    #[cfg(target_os = "android")]
+    fn ime_edit(&mut self, edit: ImeEdit, env: StackEnv, wake: &Waker) -> bool;
+    #[cfg(target_os = "android")]
+    fn ime_window(&self) -> &ImeWindow;
+    #[cfg(target_os = "android")]
+    fn key_up(&mut self, ev: KeyEvent, env: StackEnv, wake: &Waker) -> bool;
+    #[cfg(target_os = "android")]
+    fn finish_composition(&mut self);
+    #[cfg(target_os = "android")]
+    fn sample_editor(&mut self) -> (EditorSnapshot, WindowSync);
+    #[cfg(target_os = "android")]
+    fn clear_ime_window(&mut self);
+    #[cfg(target_os = "android")]
+    fn selection_snapshot(&self) -> Option<TouchSelectionSnapshot>;
+    #[cfg(target_os = "android")]
+    fn take_text_menu(&mut self, can_select_all: bool) -> Option<ToolbarActions>;
+    #[cfg(target_os = "android")]
+    fn resolve_text_menu(&mut self, picked: Option<&str>);
+    #[cfg(target_os = "android")]
+    fn open_selection_text_menu(&mut self) -> bool;
+    #[cfg(target_os = "android")]
+    fn handle_grab(&mut self, handle: Handle, x: f32, y: f32) -> bool;
+    #[cfg(target_os = "android")]
+    fn handle_drag(&mut self, x: f32, y: f32) -> bool;
+    #[cfg(target_os = "android")]
+    fn handle_release(&mut self);
+    #[cfg(all(target_os = "android", feature = "accessibility"))]
+    fn a11y_receive(&mut self, a11y: &mut crate::a11y::android::Adapter) -> bool;
+    #[cfg(all(target_os = "android", feature = "accessibility"))]
+    fn a11y_sync(
+        &mut self,
+        a11y: &mut crate::a11y::android::Adapter,
+        now: crate::time::Instant,
+    ) -> Option<crate::a11y::android::SyncOutcome>;
+    #[cfg(all(target_os = "android", feature = "accessibility"))]
+    fn a11y_wake(
+        &mut self,
+        a11y: &mut crate::a11y::android::Adapter,
+        attempt: crate::machine::Attempt,
+        now: crate::time::Instant,
+    ) -> Option<crate::a11y::android::SyncOutcome>;
+    #[cfg(target_os = "android")]
+    fn draw(
+        &mut self,
+        surface: &mut AndroidSurface,
+        env: StackEnv,
+        wake: &Waker,
+    ) -> Result<EmbedFrame, String>;
+    #[cfg(test)]
+    fn step_headless_frame(&mut self, dt: f64, env: StackEnv, wake: &Waker) -> bool;
+    #[cfg(test)]
+    fn tap_key(&mut self, element_key: &str, env: StackEnv, wake: &Waker) -> bool;
+    #[cfg(test)]
+    fn send_key(&mut self, ev: KeyEvent, env: StackEnv, wake: &Waker);
+    #[cfg(test)]
+    fn has_focus(&self) -> bool;
+    #[cfg(test)]
+    fn runtime_core(&self) -> Option<&RuntimeCore>;
+}
+
+impl<S: 'static> AndroidPage for TypedPage<S> {
+    fn key(&self) -> &str {
+        &self.key
+    }
+
+    fn keep_running(&self) -> bool {
+        self.keep_running
+    }
+
+    fn start_visible(&self) -> bool {
+        self.start_visible
+    }
+
+    fn transparent(&self) -> bool {
+        self.transparent
+    }
+
+    fn handle(&self) -> &WindowHandle {
+        &self.handle
+    }
+
+    fn connect_shared(&mut self, wake: Waker) {
+        self.connect_shared_inner(wake);
+    }
+
+    fn ensure_runtime(&mut self, env: StackEnv, wake: &Waker) {
+        self.ensure_runtime_inner(env, wake);
+    }
+
+    fn sync_env(&mut self, env: StackEnv) {
+        self.sync_env_inner(env);
+    }
+
+    fn set_color_scheme(&mut self, scheme: ColorScheme, system_dark: bool) {
+        self.set_color_scheme_inner(scheme, system_dark);
+    }
+
+    #[cfg(target_os = "android")]
+    fn srgb_blend(&self) -> bool {
+        self.srgb_blend_inner()
+    }
+
+    fn announce_created(&mut self) {
+        self.announce_created_inner();
+    }
+
+    fn set_active(
+        &mut self,
+        active: bool,
+        host_visible: bool,
+        host_focused: bool,
+        env: StackEnv,
+        wake: &Waker,
+    ) {
+        self.set_active_inner(active, host_visible, host_focused, env, wake);
+    }
+
+    fn set_host_visible(&mut self, visible: bool) {
+        self.set_host_visible_inner(visible);
+    }
+
+    fn set_host_focused(&mut self, focused: bool) {
+        self.set_host_focused_inner(focused);
+    }
+
+    fn mark_closed(&mut self) {
+        self.mark_closed_inner();
+    }
+
+    fn drain_shared(&mut self, env: StackEnv, wake: &Waker) -> WindowRequests {
+        self.drain_shared_inner(env, wake)
+    }
+
+    fn has_pending_shared_windows(&self) -> bool {
+        self.has_pending_shared_windows_inner()
+    }
+
+    fn take_pending_shared_windows(&mut self) -> Vec<crate::AnyWindowSpec> {
+        self.take_pending_shared_windows_inner()
+    }
+
+    fn take_shell_action(&mut self) -> PageShellAction {
+        self.take_shell_action_inner()
+    }
+
+    fn dispatch_escape(&mut self, env: StackEnv, wake: &Waker) -> bool {
+        self.ensure_runtime(env, wake);
+        let Some(rt) = &mut self.rt else {
+            return false;
+        };
+        #[cfg(target_os = "android")]
+        let was_animating = rt.core().animating
+            || self.compositor.as_ref().is_some_and(|c| c.animating())
+            || rt.core().frame.compositor_redraw_requested();
+        let mut consumed = false;
+        rt.with_driver(&mut |core, app| {
+            if core.commit.commits == 0 {
+                core.frame(app, 0.0);
+            }
+            consumed = super::machine::dispatch_back_escape_core(core, app);
+            crate::platform::embed_frame::flush_requests_with(core, app, true);
+        });
+        #[cfg(target_os = "android")]
+        {
+            self.clipboard.flush_core(rt.core_mut());
+            if !was_animating
+                && consumed
+                && let Some(clock) = &mut self.clock
+            {
+                clock.hold(crate::time::now());
+            }
+        }
+        consumed
+    }
+
+    fn run_on_close_request(&mut self, env: StackEnv, wake: &Waker) -> Option<CloseResponse> {
+        let f = self.on_close_request?;
+        self.ensure_runtime(env, wake);
+        let rt = self.rt.as_mut()?;
+        let mut response = CloseResponse::Close;
+        rt.update(|s, tx| {
+            response = f(s, tx);
+        });
+        #[cfg(target_os = "android")]
+        self.clipboard.flush_core(rt.core_mut());
+        #[cfg(not(target_os = "android"))]
+        crate::clipboard::flush_memory(rt.core_mut());
+        Some(response)
+    }
+
+    fn run_on_close(&mut self, env: StackEnv, wake: &Waker) {
+        let Some(f) = self.on_close else {
+            return;
+        };
+        self.ensure_runtime(env, wake);
+        if let Some(rt) = &mut self.rt {
+            rt.update(f);
+            #[cfg(target_os = "android")]
+            self.clipboard.flush_core(rt.core_mut());
+            #[cfg(not(target_os = "android"))]
+            crate::clipboard::flush_memory(rt.core_mut());
+        }
+    }
+
+    fn touch(
+        &mut self,
+        id: u64,
+        phase: TouchPhase,
+        x: f32,
+        y: f32,
+        time_secs: f64,
+        env: StackEnv,
+        wake: &Waker,
+    ) {
+        self.ensure_runtime(env, wake);
+        if let Some(rt) = &mut self.rt {
+            rt.with_driver(&mut |core, app| {
+                core.touch(app, id, phase, x, y, time_secs);
+            });
+        }
+    }
+
+    #[cfg(target_os = "android")]
+    fn take_haptics(&mut self) -> Vec<Haptic> {
+        self.rt
+            .as_mut()
+            .map(|rt| rt.core_mut().host.haptics.take())
+            .unwrap_or_default()
+    }
+
+    #[cfg(target_os = "android")]
+    fn take_file_pick(&mut self) -> PickStep {
+        self.rt
+            .as_mut()
+            .map_or(PickStep::None, |rt| picker::take_pick(rt.core_mut()))
+    }
+
+    #[cfg(target_os = "android")]
+    fn deliver_file_pick(
+        &mut self,
+        id: u64,
+        answer: PickAnswer,
+        bridge: &Arc<Mutex<Option<ViewBridge>>>,
+    ) {
+        if let Some(rt) = &mut self.rt {
+            let bridge = Arc::clone(bridge);
+            picker::deliver_pick(rt.core_mut(), id, answer, move |uri| {
+                Document::new(Arc::clone(&bridge), uri)
+            });
+        }
+    }
+
+    fn cancel_file_dialogs(&mut self) {
+        if let Some(rt) = &mut self.rt {
+            rt.with_driver(&mut |core, app| {
+                core.cancel_file_dialogs(app);
+            });
+        }
+    }
+
+    #[cfg(target_os = "android")]
+    fn take_user_presence(&mut self) -> PresenceStep {
+        self.rt
+            .as_mut()
+            .map_or(PresenceStep::None, |rt| presence::take_presence(rt.core_mut()))
+    }
+
+    #[cfg(target_os = "android")]
+    fn deliver_user_presence(&mut self, id: u64, result: crate::UserPresenceResult) {
+        if let Some(rt) = &mut self.rt {
+            presence::deliver_presence(rt.core_mut(), id, result);
+        }
+    }
+
+    fn cancel_user_presence(&mut self) {
+        if let Some(rt) = &mut self.rt {
+            rt.with_driver(&mut |core, app| {
+                core.cancel_user_presence(app);
+            });
+        }
+    }
+
+    #[cfg(target_os = "android")]
+    fn media_keys(&self) -> bool {
+        self.rt.as_ref().is_some_and(|rt| rt.core().media_keys())
+    }
+
+    #[cfg(target_os = "android")]
+    fn text_input(&mut self, action: TextInputAction, env: StackEnv, wake: &Waker) -> bool {
+        self.ensure_runtime(env, wake);
+        let Some(rt) = &mut self.rt else {
+            return false;
+        };
+        input::apply_text_input(rt.core_mut(), action)
+    }
+
+    #[cfg(target_os = "android")]
+    fn ime_edit(&mut self, edit: ImeEdit, env: StackEnv, wake: &Waker) -> bool {
+        self.ensure_runtime(env, wake);
+        let Some(rt) = &mut self.rt else {
+            return false;
+        };
+        ime_window::apply_ime_edit(rt.core_mut(), &mut self.ime_window, edit)
+    }
+
+    #[cfg(target_os = "android")]
+    fn ime_window(&self) -> &ImeWindow {
+        &self.ime_window
+    }
+
+    #[cfg(target_os = "android")]
+    fn key_up(&mut self, ev: KeyEvent, env: StackEnv, wake: &Waker) -> bool {
+        self.ensure_runtime(env, wake);
+        let Some(rt) = &mut self.rt else {
+            return false;
+        };
+        let mut ev = Some(ev);
+        let mut took = false;
+        rt.with_driver(&mut |core, app| {
+            if let Some(ev) = ev.take() {
+                took = core.key_up(app, ev);
+            }
+        });
+        took
+    }
+
+    #[cfg(target_os = "android")]
+    fn finish_composition(&mut self) {
+        if let Some(rt) = &mut self.rt {
+            rt.core_mut().finish_composition();
+        }
+    }
+
+    #[cfg(target_os = "android")]
+    fn sample_editor(&mut self) -> (EditorSnapshot, WindowSync) {
+        let Some(rt) = &mut self.rt else {
+            self.ime_window.clear();
+            return (EditorSnapshot::default(), WindowSync::NONE);
+        };
+        let core = rt.core_mut();
+        let editor = editor::sample_editor(core);
+        let ime_allowed = editor.config.is_some();
+        let ime_text = if ime_allowed { core.ime_text() } else { None };
+        let preedit = if ime_allowed {
+            core.focused_preedit()
+        } else {
+            None
+        };
+        let window_sync =
+            self.ime_window
+                .sync_after_frame(ime_allowed, ime_text, preedit, editor.reset);
+        (editor, window_sync)
+    }
+
+    #[cfg(target_os = "android")]
+    fn clear_ime_window(&mut self) {
+        self.ime_window.clear();
+    }
+
+    #[cfg(target_os = "android")]
+    fn selection_snapshot(&self) -> Option<TouchSelectionSnapshot> {
+        self.rt.as_ref()?.core().touch_selection_snapshot()
+    }
+
+    #[cfg(target_os = "android")]
+    fn take_text_menu(&mut self, can_select_all: bool) -> Option<ToolbarActions> {
+        let show = self.rt.as_mut()?.core_mut().take_text_menu()?;
+        Some(ToolbarActions::from_popup_menu(&show.menu, can_select_all))
+    }
+
+    #[cfg(target_os = "android")]
+    fn resolve_text_menu(&mut self, picked: Option<&str>) {
+        if let Some(rt) = &mut self.rt {
+            rt.with_driver(&mut |core, app| {
+                let _ = core.resolve_popup(app, picked);
+            });
+        }
+    }
+
+    #[cfg(target_os = "android")]
+    fn open_selection_text_menu(&mut self) -> bool {
+        let Some(rt) = &mut self.rt else {
+            return false;
+        };
+        let mut opened = false;
+        rt.with_driver(&mut |core, app| {
+            opened = core.open_selection_text_menu(app);
+        });
+        opened
+    }
+
+    #[cfg(target_os = "android")]
+    fn handle_grab(&mut self, handle: Handle, x: f32, y: f32) -> bool {
+        self.rt
+            .as_mut()
+            .is_some_and(|rt| rt.core_mut().touch_handle_grab(handle, x, y))
+    }
+
+    #[cfg(target_os = "android")]
+    fn handle_drag(&mut self, x: f32, y: f32) -> bool {
+        let Some(rt) = &mut self.rt else {
+            return false;
+        };
+        let mut dragged = false;
+        rt.with_driver(&mut |core, app| {
+            dragged = core.touch_handle_drag(app, x, y);
+        });
+        dragged
+    }
+
+    #[cfg(target_os = "android")]
+    fn handle_release(&mut self) {
+        if let Some(rt) = &mut self.rt {
+            rt.core_mut().touch_handle_release();
+        }
+    }
+
+    #[cfg(all(target_os = "android", feature = "accessibility"))]
+    fn a11y_receive(&mut self, a11y: &mut crate::a11y::android::Adapter) -> bool {
+        self.rt
+            .as_mut()
+            .is_some_and(|rt| a11y.receive(rt.core_mut(), ""))
+    }
+
+    #[cfg(all(target_os = "android", feature = "accessibility"))]
+    fn a11y_sync(
+        &mut self,
+        a11y: &mut crate::a11y::android::Adapter,
+        now: crate::time::Instant,
+    ) -> Option<crate::a11y::android::SyncOutcome> {
+        Some(a11y.sync_on_frame(self.rt.as_mut()?.core_mut(), now))
+    }
+
+    #[cfg(all(target_os = "android", feature = "accessibility"))]
+    fn a11y_wake(
+        &mut self,
+        a11y: &mut crate::a11y::android::Adapter,
+        attempt: crate::machine::Attempt,
+        now: crate::time::Instant,
+    ) -> Option<crate::a11y::android::SyncOutcome> {
+        Some(a11y.sync_on_wake(self.rt.as_mut()?.core_mut(), attempt, now))
+    }
+
+    #[cfg(target_os = "android")]
+    fn draw(
+        &mut self,
+        surface: &mut AndroidSurface,
+        env: StackEnv,
+        wake: &Waker,
+    ) -> Result<EmbedFrame, String> {
+        self.ensure_runtime(env, wake);
+        let Some(rt) = &mut self.rt else {
+            return Ok(EmbedFrame::default());
+        };
+        let effective_transparent =
+            surface.sync_transparent(self.transparent, rt.core().srgb_blend());
+        rt.core_mut().transparent = effective_transparent;
+        let clock = self
+            .clock
+            .get_or_insert_with(|| FrameClock::new(crate::time::now()));
+        let generation = surface.generation();
+        if self.renderer.is_none() {
+            let renderer = surface.new_renderer(rt.core_mut())?;
+            self.renderer = Some(renderer);
+            self.renderer_generation = generation;
+        } else if self.renderer_generation != generation {
+            if let Some(renderer) = &mut self.renderer {
+                surface.sync_renderer(renderer, rt.core_mut());
+            }
+            self.renderer_generation = generation;
+        }
+        let _ = self.clipboard.receive_core(rt.core_mut());
+        let renderer = self.renderer.as_mut().expect("renderer initialized above");
+        let outcome = rt.with_runtime_mut(|rt| {
+            surface.draw_page(renderer, clock, &mut self.compositor, rt)
+        });
+        self.clipboard.flush_core(rt.core_mut());
+        if outcome.drew {
+            self.notify_ready_after_draw();
+        }
+        Ok(outcome)
+    }
+
+    #[cfg(test)]
+    fn step_headless_frame(&mut self, dt: f64, env: StackEnv, wake: &Waker) -> bool {
+        self.ensure_runtime(env, wake);
+        let Some(rt) = &mut self.rt else {
+            return false;
+        };
+        let mut animating = false;
+        rt.with_driver(&mut |core, app| {
+            animating = core.frame(app, dt);
+        });
+        self.notify_ready_after_draw();
+        animating
+    }
+
+    #[cfg(test)]
+    fn tap_key(&mut self, element_key: &str, env: StackEnv, wake: &Waker) -> bool {
+        self.ensure_runtime(env, wake);
+        let Some(rt) = &mut self.rt else {
+            return false;
+        };
+        let mut tapped = false;
+        rt.with_driver(&mut |core, app| {
+            if core.commit.commits == 0 {
+                core.frame(app, 0.0);
+            }
+            if let Some((x, y)) = core.find(element_key) {
+                core.pointer_down(app, x, y);
+                core.pointer_up(app, x, y);
+                core.frame(app, 1.0 / 60.0);
+                tapped = true;
+            }
+        });
+        tapped
+    }
+
+    #[cfg(test)]
+    fn send_key(&mut self, ev: KeyEvent, env: StackEnv, wake: &Waker) {
+        self.ensure_runtime(env, wake);
+        if let Some(rt) = &mut self.rt {
+            let mut ev = Some(ev);
+            rt.with_driver(&mut |core, app| {
+                if core.commit.commits == 0 {
+                    core.frame(app, 0.0);
+                }
+                if let Some(ev) = ev.take() {
+                    core.key(ev);
+                }
+                core.frame(app, 0.0);
+            });
+        }
+    }
+
+    #[cfg(test)]
+    fn has_focus(&self) -> bool {
+        self.rt.as_ref().is_some_and(|rt| rt.core().has_focus())
+    }
+
+    #[cfg(test)]
+    fn runtime_core(&self) -> Option<&RuntimeCore> {
+        self.rt.as_ref().map(HostRuntime::core)
+    }
+}

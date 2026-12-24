@@ -1,0 +1,213 @@
+//! The frame a window first comes on screen with, and the menu bar and display link that wait
+//! for it.
+
+use super::*;
+
+impl Host {
+    #[cfg_attr(not(target_os = "macos"), allow(unused_variables))]
+    pub(in crate::window) fn first_frame_after_create(&mut self, event_loop: &ActiveEventLoop, visible: bool, launcher: bool) {
+        if let Some(w) = self.win.as_mut() {
+            let gpu = self.gpu.as_ref().map(|(gpu, _)| &**gpu);
+            #[cfg(target_os = "macos")]
+            if let Some(pacing) = &mut w.native.pacing { pacing.update_display(&w.window); }
+            let size = w.window.inner_size();
+            let scale = w.window.scale_factor() as f32;
+            if size.width > 0 && size.height > 0 {
+                w.resize_surface(gpu, size, &mut self.meter);
+                self.app.rt_mut().set_viewport((w.config.width as f32 / scale, w.config.height as f32 / scale), scale);
+            }
+            sync_screen_origin_core(self.app.rt_mut(), &w.window);
+            let focused = w.window.has_focus();
+            #[cfg(target_os = "macos")]
+            {
+                self.pacing_config.focused = focused;
+                if let Some(pacing) = &mut w.native.pacing {
+                    pacing.set_focused(focused);
+                }
+            }
+            if focused {
+                self.app.window_focus(true);
+            }
+        }
+        #[cfg(all(unix, not(target_os = "macos"), not(target_os = "ios"), not(target_os = "android")))]
+        if self.wayland && self.options.transparent {
+            self.sync_window_backdrop(false);
+        }
+        // The first frame, now, so the window comes on screen with it instead of empty for a
+        // frame or two. AppKit has ordered the window in, but it reaches the screen with this
+        // turn's Core Animation commit, so nothing reports it visible yet.
+        #[cfg_attr(not(target_os = "macos"), allow(unused_mut))]
+        let mut drew = false;
+        #[cfg(target_os = "macos")]
+        if visible && !self.closing_at_creation() && !self.life.finished() && !event_loop.exiting()
+            && self.win.as_ref().is_some_and(|w| w.native.panel.is_none() && w.window.is_minimized() != Some(true))
+        {
+            let presents = self.meter.totals().presents;
+            self.ime_waits = true;
+            self.pacing_waits = self.win.as_ref().is_some_and(|w| w.native.pacing.is_none());
+            // Present the launch frame inside the order-in Core Animation transaction so the
+            // window arrives on screen with its first drawable instead of Metal skipping an
+            // async pre-order-in present. Restored right after flushing below.
+            if let Some(w) = self.win.as_mut() { w.set_launch_transaction(true); }
+            let opened_with = self.app.rt().titlebar_set();
+            self.redraw();
+            // The view's first run may set the titlebar (`Cx::set_titlebar`, `Cx::titlebar_height`):
+            // the traffic lights move and the view's inset with them. The shell would do that
+            // after this turn, but while AppKit launches the app the next frame is 50,000 µs
+            // away and the first one would stand on screen with the lights where `App::chrome`
+            // put them. So the frame is drawn again before either reaches the screen: at once,
+            // as a frame for a new size is (the frame pacing would put a plain redraw off).
+            // A view that set the titlebar the window opened with (the app gave `App::titlebar`
+            // the one its view sets) moved nothing: that frame is drawn once.
+            if crate::platform::macos::launching() && self.app.rt_mut().take_titlebar_changed()
+                && self.app.rt().titlebar_set().changes(opened_with, self.titlebar)
+            {
+                if let Some(w) = &self.win { sync_chrome_core(self.app.rt_mut(), w, self.chrome, self.titlebar); }
+                if self.app.rt().stale() {
+                    self.draw(true);
+                    if let Some(l) = self.win.as_mut() && !crate::platform::macos::in_live_resize(&l.window) { l.set_live_resize(false); }
+                }
+            }
+            self.ime_waits = false;
+            self.pacing_waits = false;
+            drew = self.meter.totals().presents > presents;
+            if drew { crate::platform::macos::flush_while_launching(); }
+            if let Some(w) = self.win.as_mut() {
+                w.set_launch_transaction(false);
+                if drew { w.arm_launch_display(); }
+            }
+            // The text input the first frame left out, now that the frame is on its way.
+            if let Some(l) = self.win.as_ref() {
+                crate::input::host_events::sync_ime(&l.window, self.app.rt_mut(), &mut self.ime, l.window.has_focus());
+                static FIRST_IME: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+                crate::marks::mark_once(&FIRST_IME, "frame.first.ime");
+            }
+            self.shell(event_loop);
+        }
+        // The launch's menu bar, which waited for that frame: winit's default menu, the
+        // standard items, then this window's own.
+        #[cfg(target_os = "macos")]
+        {
+            if crate::native_menu::bar_ready() && visible && let Some(w) = &self.win { crate::native_menu::list_window(&w.window); }
+            self.menus.drain();
+            // The display link that waited for the first frame, or for a window not drawn here.
+            if let Some(w) = self.win.as_mut() && w.native.pacing.is_none() && !w.native.mode.cpu_draws() {
+                w.native.pacing = crate::platform::display_link::DisplayLink::new(&w.window, self.frame_wake.clone())
+                    .map(|p| self.pacing_config.apply(p));
+            }
+        }
+        if !drew && (visible || launcher) && let Some(w) = &self.win {
+            w.request_redraw();
+        }
+    }
+
+    /// Reconciles macOS launch-display state with Metal's presented/skipped drawable counters,
+    /// detaching a temporary launch `LayerHook` once the first drawable displays and triggering
+    /// an immediate redraw if a pre-order-in drawable was reported skipped while already visible.
+    #[cfg(target_os = "macos")]
+    pub(in crate::window) fn poll_macos_launch_display(&mut self, event_loop: &ActiveEventLoop) {
+        let mut redraw = false;
+        if let Some(w) = self.win.as_mut() {
+            let (on_screen, skipped) = w
+                .native
+                .present_log
+                .as_ref()
+                .map_or((0, 0), |log| (log.on_screen(), log.skipped()));
+            if on_screen > 0 {
+                let _ = w
+                    .native
+                    .launch_display
+                    .step(crate::window::surface::LaunchDisplayEvent::DrawableDisplayed);
+                if let Some(log) = &w.native.present_log {
+                    log.watch_skip(false);
+                }
+            } else if skipped > 0 && w.native.launch_display.awaiting_display() {
+                let uncovered = !w.natively_occluded();
+                let effects = w
+                    .native
+                    .launch_display
+                    .step(crate::window::surface::LaunchDisplayEvent::DrawableSkipped { uncovered });
+                if let Some(log) = &w.native.present_log {
+                    log.watch_skip(w.native.launch_display.watches_skip());
+                }
+                redraw = effects
+                    .into_iter()
+                    .any(|e| e == crate::window::surface::LaunchDisplayEffect::RedrawNow);
+            }
+        }
+        self.maybe_detach_macos_launch_hook();
+        if redraw {
+            self.trigger_macos_launch_redraw(event_loop);
+        }
+    }
+
+    /// Runs right after `window.uncovered` on macOS: if no drawable has displayed yet (for
+    /// example because a pre-order-in drawable was skipped or has not landed), redraws
+    /// immediately with urgent display-link admission instead of waiting for the next tick.
+    #[cfg(target_os = "macos")]
+    pub(in crate::window) fn on_macos_window_uncovered(&mut self, event_loop: &ActiveEventLoop) {
+        self.poll_macos_launch_display(event_loop);
+        let redraw = if let Some(w) = self.win.as_mut() {
+            let effects = w
+                .native
+                .launch_display
+                .step(crate::window::surface::LaunchDisplayEvent::Uncovered);
+            if let Some(log) = &w.native.present_log {
+                log.watch_skip(w.native.launch_display.watches_skip());
+            }
+            effects
+                .into_iter()
+                .any(|e| e == crate::window::surface::LaunchDisplayEffect::RedrawNow)
+        } else {
+            false
+        };
+        if redraw {
+            self.trigger_macos_launch_redraw(event_loop);
+        }
+    }
+
+    #[cfg(target_os = "macos")]
+    fn trigger_macos_launch_redraw(&mut self, event_loop: &ActiveEventLoop) {
+        if self.life.finished()
+            || event_loop.exiting()
+            || self.gpu_loss_failed()
+            || !self.life.shown()
+            || !self.life.uncovered()
+        {
+            return;
+        }
+        if let Some(w) = self.win.as_mut() {
+            w.admit_urgent_frame();
+        }
+        self.redraw();
+        self.shell(event_loop);
+    }
+
+    /// Drops a temporary macOS launch / `Tx::after_presented` `LayerHook` once the window's
+    /// first drawable has reached the display and no persistent consumer still needs it.
+    #[cfg(target_os = "macos")]
+    pub(in crate::window) fn maybe_detach_macos_launch_hook(&mut self) {
+        let has_persistent_log = self.present_log.is_some() || self.vsync;
+        let has_pending_after = self.after_presented.has_pending_drawable()
+            || self.app.rt().has_pending_after_presented();
+        let Some(w) = self.win.as_mut() else { return };
+        if w.native.present.is_none() {
+            return;
+        }
+        let displayed = w
+            .native
+            .present_log
+            .as_ref()
+            .is_some_and(|log| log.on_screen() > 0);
+        if crate::window::surface::should_detach_temporary_hook(
+            has_persistent_log,
+            w.native.shadow.is_some(),
+            has_pending_after,
+            w.native.launch_display,
+            displayed,
+        ) {
+            w.native.present = None;
+            w.native.present_log = None;
+        }
+    }
+}

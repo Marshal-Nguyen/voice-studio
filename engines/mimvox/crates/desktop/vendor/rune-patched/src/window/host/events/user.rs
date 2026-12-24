@@ -1,0 +1,173 @@
+//! Wake events: what a WakeEvent does to a host, and the app-wide wake behind it.
+
+use super::*;
+
+/// Updates pending frame pacing flags before dispatching a `WakeEvent`.
+///
+/// `DisplayTick` draws the timer's own frame, `FrameSlot` signals swap-chain readiness for an
+/// already-scheduled frame, and `Flash` only updates OS user-attention hints without mutating
+/// app state or requesting a redraw.
+pub(in crate::window) fn note_wake_pacing(
+    event: &WakeEvent,
+    timer_frame: &mut crate::window::surface::TimerFrame,
+    loop_frame: &mut crate::window::surface::LoopFrame,
+) {
+    if !matches!(event, WakeEvent::DisplayTick(_) | WakeEvent::Flash(_, _)) {
+        timer_frame.no_longer_quiet();
+    }
+    // App wakes decide after draining/polling whether they changed anything.
+    if !matches!(event, WakeEvent::App(_) | WakeEvent::DisplayTick(_) | WakeEvent::FrameSlot(_) | WakeEvent::Flash(_, _)) {
+        loop_frame.touched();
+    }
+}
+
+impl Host {
+    pub(in crate::window) fn handle_user_event(&mut self, event_loop: &ActiveEventLoop, event: WakeEvent) {
+        if !self.started {
+            if matches!(event, WakeEvent::App(_)) {
+                self.app_woken.clear();
+            }
+            return;
+        }
+        if self.poll_gpu_loss() {
+            match crate::window::host::gpu_loss::classify_latched_wake_event(&event) {
+                crate::window::host::gpu_loss::LatchedWakeAction::DrainApp => {
+                    self.app_woken.clear();
+                    self.drain(event_loop, true);
+                }
+                crate::window::host::gpu_loss::LatchedWakeAction::CloseOrHide => {
+                    if let WakeEvent::Window(_, req) = event {
+                        self.window_request(event_loop, req);
+                        self.shell(event_loop);
+                    }
+                }
+                crate::window::host::gpu_loss::LatchedWakeAction::NonGpuShell => match event {
+                    WakeEvent::Focus(_) => self.focus(event_loop),
+                    WakeEvent::Flash(_, on) => self.flash(on),
+                    WakeEvent::Position(_, position) => self.set_position(event_loop, position),
+                    WakeEvent::LogicalPosition(_, position) => self.set_logical_position(event_loop, position),
+                    WakeEvent::OuterFrame(_, position, size) => self.set_outer_frame(event_loop, position, size),
+                    WakeEvent::Zoom(_) => self.zoom(),
+                    WakeEvent::Place(_, place) => self.place(event_loop, *place),
+                    WakeEvent::Level(_, on) => self.set_always_on_top(event_loop, on),
+                    WakeEvent::ExcludeFromCapture(_, exclude) => self.set_exclude_from_capture(exclude),
+                    WakeEvent::ColorScheme(_, scheme) => self.set_color_scheme(scheme),
+                    WakeEvent::ResizeAnchor(_, anchor) => self.set_resize_anchor(anchor),
+                    WakeEvent::SizeLimits(_, limits) => self.set_size_limits(limits),
+                    WakeEvent::AspectRatio(_, ratio) => self.set_aspect_ratio(ratio),
+                    WakeEvent::KeepAwake(_, keep_awake) => self.set_keep_awake(keep_awake),
+
+                    _ => {}
+                },
+                crate::window::host::gpu_loss::LatchedWakeAction::Drop => {}
+            }
+            return;
+        }
+        if let Some(w) = &mut self.win {
+            note_wake_pacing(&event, &mut w.timer_frame, &mut w.loop_frame);
+        }
+        match event {
+            WakeEvent::App(_) => {
+                self.app_woken.clear();
+                super::super::render::poll_subtree_captures(self);
+                self.drain(event_loop, true);
+            }
+            // `Windows::user_event` coalesces and defers `DisplayTick` to `about_to_wait` so
+            // same-turn input and wake events land in the current tick before drawing here.
+            WakeEvent::DisplayTick(_) => {
+                #[cfg(target_os = "macos")]
+                self.sync_macos_full_screen_if_changed();
+                if self.win.as_ref().is_some_and(Win::paced) {
+                    self.redraw();
+                    self.shell(event_loop);
+                } else {
+                    #[cfg(target_os = "macos")]
+                    if let Some(w) = &mut self.win {
+                        w.stop_expired_pacing();
+                    }
+                }
+            }
+            WakeEvent::Live(_) => {
+                if (self.app.rt().live_pending() || self.app.rt().text.async_fallbacks_ready())
+                    && self.win.as_ref().is_some_and(|_| self.life.uncovered())
+                {
+                    self.reset_frame_hold();
+                    if let Some(w) = self.win.as_ref() { w.request_redraw(); }
+                }
+            }
+            WakeEvent::Window(_, request) => {
+                self.window_request(event_loop, request);
+                self.shell(event_loop);
+            }
+            WakeEvent::Focus(_) => self.focus(event_loop),
+            WakeEvent::Flash(_, on) => self.flash(on),
+            WakeEvent::Position(_, position) => self.set_position(event_loop, position),
+            WakeEvent::LogicalPosition(_, position) => self.set_logical_position(event_loop, position),
+            WakeEvent::OuterFrame(_, position, size) => self.set_outer_frame(event_loop, position, size),
+            WakeEvent::Zoom(_) => self.zoom(),
+            WakeEvent::Place(_, place) => self.place(event_loop, *place),
+            WakeEvent::Level(_, on) => self.set_always_on_top(event_loop, on),
+            WakeEvent::ExcludeFromCapture(_, exclude) => self.set_exclude_from_capture(exclude),
+            WakeEvent::ColorScheme(_, scheme) => self.set_color_scheme(scheme),
+            WakeEvent::WindowBackdrop(_, backdrop) => self.set_window_backdrop(event_loop, backdrop),
+            WakeEvent::WindowTransparent(_, transparent) => self.set_window_transparent(event_loop, transparent),
+            WakeEvent::ResizeAnchor(_, anchor) => self.set_resize_anchor(anchor),
+            WakeEvent::SizeLimits(_, limits) => self.set_size_limits(limits),
+            WakeEvent::AspectRatio(_, ratio) => self.set_aspect_ratio(ratio),
+            WakeEvent::KeepAwake(_, keep_awake) => self.set_keep_awake(keep_awake),
+
+            WakeEvent::Frame(_, mut request) => {
+                let rt = self.app.rt_mut();
+                request.spring = (request.animate && !rt.reduced_motion).then_some(crate::tok::motion::DEFAULT);
+                rt.host.window_frame = Some(rt.host.window_frame.unwrap_or_default().merge(request));
+                if self.shown_win().is_some() {
+                    self.reset_frame_hold();
+                    if let Some(w) = self.shown_win() { w.request_redraw(); }
+                }
+                self.shell(event_loop);
+            }
+            WakeEvent::A11y(_) => self.a11y_receive(event_loop),
+            #[cfg(target_os = "windows")]
+            WakeEvent::FrameSlot(_) => {
+                // The frame that waited for room in the swap chain draws when signalled, or
+                // re-checks swap-chain and GPU liveness after a timeout (keeping backpressure
+                // while still full). When a wait times out while user input is still queued (such
+                // as Escape closing a modal menu behind a slow WARP or saturated-GPU frame), drain
+                // the input with a zero-draw step so app state, focus, and UI Automation update in
+                // this turn without queueing extra GPU frames.
+                let Some(outcome) = self.win.as_mut().map(|w| w.native.slot.came_back()) else {
+                    return;
+                };
+                if outcome.should_drain_input() && self.run_immediate_dispatch(event_loop) {
+                    // Never park a pending slot liveness re-check behind `Tx::hold_frame`.
+                    self.reset_frame_hold();
+                }
+                if outcome.should_redraw()
+                    && !self.life.finished()
+                    && !event_loop.exiting()
+                    && let Some(w) = &self.win
+                {
+                    w.request_redraw();
+                }
+            }
+            #[cfg(not(target_os = "windows"))]
+            WakeEvent::FrameSlot(_) => {}
+            #[cfg(any(target_os = "windows", target_os = "linux"))]
+            WakeEvent::GpuReady(_) => {
+                self.gpu_ready();
+                self.flush_pending_backdrop_transparency(event_loop);
+            }
+            #[cfg(not(any(target_os = "windows", target_os = "linux")))]
+            WakeEvent::GpuReady(_) => {}
+            #[cfg(target_os = "windows")]
+            WakeEvent::ResizeSync(_) => self.handle_resize_sync_wake(),
+            #[cfg(not(target_os = "windows"))]
+            WakeEvent::ResizeSync(_) => {}
+            #[cfg(all(target_os = "windows", feature = "windows-system-material"))]
+            WakeEvent::MaterialPolicyChanged => {}
+            #[cfg(all(debug_assertions, not(target_os = "android")))]
+            WakeEvent::SaveDevState(_) | WakeEvent::SaveDevStateAndExit => {}
+            WakeEvent::Reopen | WakeEvent::Turn | WakeEvent::Quit(_) | WakeEvent::QuitRequest | WakeEvent::QuitCleanup | WakeEvent::FileDrop | WakeEvent::LayerPending | WakeEvent::SessionLock | WakeEvent::AppColorScheme | WakeEvent::DisplaysChanged | WakeEvent::Power(_) | WakeEvent::InspectSocket => {}
+        }
+    }
+}

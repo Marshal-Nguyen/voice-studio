@@ -1,0 +1,305 @@
+//! How a runtime's colours blend and its glyphs rasterise: sRGB or linear-light blending,
+//! the font smoothing mode, and the per-glyph instances they shape.
+
+use super::*;
+use crate::text::FontSmoothing;
+
+impl RuntimeCore {
+    /// Enable or disable gamma-space (sRGB) blending for translucent fills, shadows, blurs,
+    /// images and video, as `App::srgb_blend` does for a window. On by default: every colour
+    /// built by the runtime, hover and press tints included, is premultiplied in sRGB encoding
+    /// (`Color::premul_srgb`) for a non-sRGB target (`OFFSCREEN_FORMAT`), cleared to
+    /// `clear_color()`. Pass `false` to blend in linear light into an `*Srgb` target
+    /// (`OFFSCREEN_FORMAT_LINEAR`) with `Renderer::set_srgb_blend(false)`.
+    pub fn set_srgb_blend(&mut self, enabled: bool) {
+        if self.paint.set_srgb_blend(enabled) {
+            self.commit.dirty = true;
+        }
+    }
+
+    pub fn srgb_blend(&self) -> bool {
+        self.paint.srgb_blend()
+    }
+
+    /// Sets whether this runtime uses a transparent alpha background (`false` by default).
+    pub fn set_transparent(&mut self, transparent: bool) {
+        if self.transparent != transparent {
+            self.transparent = transparent;
+            self.commit.dirty = true;
+        }
+    }
+
+    /// Whether this runtime uses a transparent alpha background (`false` by default).
+    pub fn transparent(&self) -> bool {
+        self.transparent
+    }
+
+    /// Set the maximum number of native `El::system_material` views this runtime admits per frame
+    /// (default [`crate::MAX_NATIVE_MATERIALS`], clamped to 64), as
+    /// [`App::max_native_materials`](crate::App::max_native_materials) does for a window. Visible
+    /// material elements past this limit draw their fallback fill and report
+    /// [`ElementInfo::material_fallback`](crate::ElementInfo::material_fallback).
+    pub fn set_max_native_materials(&mut self, max: usize) {
+        if self.paint.set_max_native_materials(max) {
+            self.commit.dirty = true;
+        }
+    }
+
+    /// Maximum number of native `El::system_material` views this runtime admits per frame.
+    pub fn max_native_materials(&self) -> usize {
+        self.paint.max_native_materials()
+    }
+
+    #[cfg_attr(
+        not(any(
+            all(unix, not(target_os = "macos"), not(target_os = "ios"), not(target_os = "android")),
+            test
+        )),
+        allow(dead_code)
+    )]
+    pub(crate) fn set_wayland_blur_materials(&mut self, on: bool) {
+        if self.paint.set_wayland_blur_materials(on) {
+            self.commit.dirty = true;
+        }
+    }
+
+    pub fn fade_stops(&self) -> [f32; 2] {
+        self.tree.fade_stops
+    }
+
+    /// Rasterise and place glyphs in `mode` from the next frame, as `App::font_smoothing` does
+    /// for a window. Glyphs already rasterised in another mode stay cached for a switch back.
+    /// Blending is separate: both modes match CoreText with [`Self::set_srgb_blend`] on.
+    pub fn set_font_smoothing(&mut self, mode: FontSmoothing) {
+        if self.text.font_smoothing() != mode {
+            self.text.set_font_smoothing(mode);
+            self.commit.dirty = true;
+        }
+    }
+
+    pub fn font_smoothing(&self) -> FontSmoothing {
+        self.text.font_smoothing()
+    }
+
+    pub(crate) fn set_respect_user_font_smoothing(&mut self, respect: bool) {
+        if self.text.set_respect_user_font_smoothing(respect) {
+            self.commit.dirty = true;
+        }
+    }
+
+    #[cfg(test)]
+    pub(crate) fn respect_user_font_smoothing(&self) -> bool {
+        self.text.respect_user_font_smoothing()
+    }
+
+    pub fn clear_color(&self) -> [f32; 4] {
+        if self.transparent {
+            if !self.host.backdrop_opaque_fallback {
+                return [0.0; 4];
+            }
+            let root_fill = self.tree.nodes.get(self.app_root())
+                .map_or(Color::TRANSPARENT, |n| self.color(n.id, P_FILL, n.vis.fill));
+            let c = if root_fill.a >= 1.0 {
+                root_fill
+            } else {
+                crate::system_material::fallback_fill(Color::TRANSPARENT, self.env.system_dark)
+            };
+            return if self.paint.srgb_blend {
+                [srgb_encode(c.r), srgb_encode(c.g), srgb_encode(c.b), 1.0]
+            } else {
+                [c.r, c.g, c.b, 1.0]
+            };
+        }
+        self.tree.nodes.get(self.app_root()).map_or([0.0, 0.0, 0.0, 1.0], |n| {
+            let c = self.color(n.id, P_FILL, n.vis.fill);
+            if self.paint.srgb_blend {
+                [srgb_encode(c.r), srgb_encode(c.g), srgb_encode(c.b), 1.0]
+            } else {
+                [c.r, c.g, c.b, 1.0]
+            }
+        })
+    }
+}
+
+pub(crate) fn glyph_uv_page(uv: [f32; 2]) -> ([f32; 2], f32) {
+    let page = (uv[1] as u32) / crate::text::ATLAS_SIZE;
+    ([uv[0], uv[1] - (page * crate::text::ATLAS_SIZE) as f32], page as f32)
+}
+
+pub(crate) fn glyph(q: &GlyphQuad, fill: [f32; 4], clip: [f32; 4], fade: [f32; 4]) -> Instance {
+    if let Some(o) = q.outline {
+        // `text::Outline`'s layout: radii.w > 0 tells the shader to read the outline store.
+        return Instance {
+            rect: q.rect,
+            radii: [o.pen[0], o.pen[1], o.scale, o.zoom],
+            fill,
+            border: [o.record as f32, o.hint as f32, o.radius, o.coverage as f32],
+            params: [0.0, KIND_GLYPH, 0.0, 1.0],
+            uv: [0.0; 4],
+            clip,
+            fade: crate::render::pack_fade(fade, clip, clip),
+        };
+    }
+    let (uv, page) = glyph_uv_page(q.uv);
+    Instance {
+        rect: q.rect,
+        // `radii.x` marks a subpixel mask, three texels a pixel (outline.wgsl's `lcd_mask`).
+        radii: [q.lcd as u8 as f32, 0.0, 0.0, 0.0],
+        fill,
+        border: [0.0; 4],
+        params: [0.0, KIND_GLYPH, page, 1.0],
+        uv: [uv[0], uv[1], 0.0, 0.0],
+        clip,
+        fade: crate::render::pack_fade(fade, clip, clip),
+    }
+}
+
+/// An icon's `KIND_GLYPH` instance at `pos` with drawn side `drawn`. At an unrotated, whole-pixel
+/// 1:1 placement it loads texels directly (`span == 0`); when fractional, scaled or turned it
+/// expands one texel into the icon's transparent atlas border so bilinear filtering neither clips
+/// at `KIND_GLYPH`'s quad edge nor bleeds across the shelf gutter.
+pub(crate) fn icon_inst(
+    q: &GlyphQuad,
+    pos: [f32; 2],
+    drawn: f32,
+    turn: f32,
+    fill: [f32; 4],
+    clip: [f32; 4],
+    fade: [f32; 4],
+) -> Instance {
+    icon_inst_mode(q, pos, drawn, turn, false, fill, clip, fade)
+}
+
+/// [`icon_inst`], always expanding one texel into the transparent atlas border so an actively
+/// rotating icon keeps identical quad and UV geometry across `turn == 0` wraps.
+pub(crate) fn icon_inst_filtered(
+    q: &GlyphQuad,
+    pos: [f32; 2],
+    drawn: f32,
+    turn: f32,
+    fill: [f32; 4],
+    clip: [f32; 4],
+    fade: [f32; 4],
+) -> Instance {
+    icon_inst_mode(q, pos, drawn, turn, true, fill, clip, fade)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn icon_inst_mode(
+    q: &GlyphQuad,
+    pos: [f32; 2],
+    drawn: f32,
+    turn: f32,
+    force_filtered: bool,
+    fill: [f32; 4],
+    clip: [f32; 4],
+    fade: [f32; 4],
+) -> Instance {
+    let (uv, page) = glyph_uv_page(q.uv);
+    let px = q.rect[2].max(1.0);
+    let near = |v: f32| (v - v.round()).abs() < 1.0 / 512.0;
+    let (rect, uv) = if !force_filtered && turn == 0.0 && near(pos[0]) && near(pos[1]) && (drawn - px).abs() < 1.0 / 512.0 {
+        ([pos[0].round(), pos[1].round(), px, px], [uv[0], uv[1], 0.0, 0.0])
+    } else {
+        let t = drawn / px;
+        (
+            [pos[0] - t, pos[1] - t, drawn + 2.0 * t, drawn + 2.0 * t],
+            [uv[0] - 1.0, uv[1] - 1.0, px + 2.0, px + 2.0],
+        )
+    };
+    Instance {
+        rect,
+        radii: [0.0; 4],
+        fill,
+        border: [0.0; 4],
+        params: [turn, KIND_GLYPH, page, 1.0],
+        uv,
+        clip,
+        fade: crate::render::pack_fade(fade, clip, clip),
+    }
+}
+
+/// An icon instance's place in the atlas (`uv.xy` and page), which no text glyph shares.
+pub(crate) fn apron_key(i: &Instance) -> [u32; 3] {
+    [i.uv[0].to_bits(), i.uv[1].to_bits(), i.params[2].to_bits()]
+}
+
+pub(crate) fn premul(c: Color, opacity: f32, srgb: bool) -> [f32; 4] {
+    if srgb { c.premul_srgb(opacity) } else { c.premul(opacity) }
+}
+
+/// The transfer curve maps linear 1 to encoded 1 exactly. The f32 power formula at that
+/// endpoint yields 0.99999994: half white would round to RGB 127 but alpha 128, darkening
+/// even white over white. Preserve the authored endpoint before the two painters take their
+/// byte steps. This isn't a near-white threshold or a change to gradient interpolation.
+/// Scales premultiplied colour `c`'s RGB channels by `brightness` in sRGB space (clamped to
+/// `[0.0, a]`), leaving alpha intact, matching CSS `filter: brightness(brightness)`.
+#[inline]
+fn scale_premul_brightness(c: &mut [f32; 4], brightness: f32, srgb: bool) {
+    let a = c[3];
+    if a <= 1e-6 {
+        return;
+    }
+    if brightness <= 0.0 {
+        c[0] = 0.0;
+        c[1] = 0.0;
+        c[2] = 0.0;
+        return;
+    }
+    if srgb {
+        c[0] = (c[0] * brightness).clamp(0.0, a);
+        c[1] = (c[1] * brightness).clamp(0.0, a);
+        c[2] = (c[2] * brightness).clamp(0.0, a);
+    } else {
+        let inv_a = 1.0 / a;
+        for ch in &mut c[..3] {
+            let enc = (rune_motion::srgb_encode(*ch * inv_a) * brightness).clamp(0.0, 1.0);
+            *ch = rune_motion::srgb_decode(enc) * a;
+        }
+    }
+}
+
+/// Applies `El::brightness` to every colour-bearing instance in `instances` (fills, borders,
+/// gradients, shadows, text, monochrome icons, shapes, outlines and tinted images). Layer scopes,
+/// effect slots, backdrop blurs and untinted raster images are left untouched.
+pub(in crate::runtime) fn apply_instances_brightness(instances: &mut [Instance], brightness: f32, srgb: bool) {
+    use crate::render::Kind;
+    for inst in instances {
+        let Some(kind) = inst.kind() else { continue };
+        match kind {
+            Kind::Rect => {
+                scale_premul_brightness(&mut inst.fill, brightness, srgb);
+                scale_premul_brightness(&mut inst.border, brightness, srgb);
+            }
+            Kind::Gradient => {
+                scale_premul_brightness(&mut inst.fill, brightness, srgb);
+                scale_premul_brightness(&mut inst.border, brightness, srgb);
+                scale_premul_brightness(&mut inst.uv, brightness, srgb);
+            }
+            Kind::Dashed | Kind::Radial => {
+                scale_premul_brightness(&mut inst.fill, brightness, srgb);
+                scale_premul_brightness(&mut inst.border, brightness, srgb);
+            }
+            Kind::Shadow | Kind::Inset | Kind::Segment | Kind::Triangle => {
+                scale_premul_brightness(&mut inst.fill, brightness, srgb);
+            }
+            Kind::Glyph if inst.params[3] >= 0.0 => {
+                scale_premul_brightness(&mut inst.fill, brightness, srgb);
+            }
+            Kind::Image if (((inst.params[2].max(0.0) + 0.5) as u32) & 2) != 0 => {
+                scale_premul_brightness(&mut inst.fill, brightness, srgb);
+            }
+            Kind::Glyph | Kind::Image | Kind::Layer | Kind::LayerEnd | Kind::Effect | Kind::BackdropBlur => {}
+        }
+    }
+}
+
+pub(in crate::runtime) fn flat_base(c: Color, srgb: bool, translucent: bool) -> [f32; 4] {
+    let mut rgba = premul(c, 1.0, srgb);
+    if srgb && translucent {
+        for (channel, linear) in rgba[..3].iter_mut().zip([c.r, c.g, c.b]) {
+            if linear == 1.0 { *channel = c.a; }
+        }
+    }
+    rgba
+}

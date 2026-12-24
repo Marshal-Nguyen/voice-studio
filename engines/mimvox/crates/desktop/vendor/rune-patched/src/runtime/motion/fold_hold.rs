@@ -1,0 +1,222 @@
+//! A fold shutting under its own header, held stuck to the top of its viewport by
+//! `Tx::keep_on_screen`. Most of what it held may sit above that header, out of sight: that part
+//! goes at once, with the viewport's offset dropping by as much so nothing on screen moves, and
+//! the contents left ride the fold's bottom edge (`GrowTrack::hide_above`). What shows then
+//! slides up under the header on the fold's spring, the rows below rising with it. When the
+//! viewport's end will stop them short, the header gives way from the start instead, coming
+//! down a fixed share of each point the fold shuts by (`give_way`), so the bottom edge eases
+//! into its rest as the header comes down over the rest, and the two land together. Opened
+//! again before it lands, the contents ride back down, and what went above comes back there
+//! as the glide lands (`restore_above`), again with the offset taking it up; at a pinned end,
+//! it grows from its bottom instead, the header rising back to the top (`ride_from_end`).
+use super::*;
+
+/// The farthest a fold's own spring carries it across its viewport: at most this share of the
+/// window, and never more than 320 pt. The rest lands at once out of view (`Stage::StopAt`), so
+/// opening a 1,150–7,000 pt tool group or diff at a pinned end never sweeps thousands of points
+/// of it past the reader in a fifth of a second.
+fn max_end_sweep(viewport_h: f32) -> f32 {
+    (viewport_h * 0.55).min(320.0)
+}
+
+impl RuntimeCore {
+    /// Row `j` of the commit's `nodes`, a fold shutting to `to` points: how many of its points
+    /// sit above the header held stuck in it, and that header's path, when it keeps no more
+    /// than that header shows.
+    pub(in crate::runtime) fn fold_hidden_above(&self, nodes: &[Node], j: usize, to: f32) -> Option<(f32, String)> {
+        if !self.scroll.requests.has_keeps() || !self.tree.built || self.scroll.stuck.len() != self.tree.nodes.len() { return None; }
+        let row = &nodes[j].path;
+        let within = |path: &str| path.starts_with(row.as_str()) && path.as_bytes().get(row.len()) == Some(&b'/');
+        let hold = self.scroll.requests.keeps().filter_map(|k| k.hold.as_ref()).find(|h| within(&h.path))?;
+        let mut end = j + 1;
+        while end < nodes.len() && nodes[end].parent.is_some_and(|p| p >= j) { end += 1; }
+        let header = (j + 1..end).find(|&i| nodes[i].path == hold.path)?;
+        if to > nodes[header].target[3] - nodes[j].target[1] + 0.5 { return None; }
+        let header_id = nodes[header].id;
+        let was = self.tree.nodes.iter().position(|n| n.id == header_id)
+            .or_else(|| (self.tree.built_ids.len() == self.scroll.stuck.len()).then(|| self.tree.built_ids.iter().position(|&id| id == header_id)).flatten())?;
+        Some((self.scroll.stuck[was], hold.path.clone())).filter(|&(s, _)| s > 0.5)
+    }
+
+    /// The scroll viewport around growth stack `c` of the commit's `nodes` steps `cut` points
+    /// back, as the folds in it dropped that much above what shows.
+    pub(in crate::runtime) fn scroll_by_cut(&mut self, nodes: &[Node], c: usize, cut: f32) {
+        let Some(s) = std::iter::successors(nodes[c].parent, |&p| nodes[p].parent)
+            .find(|&p| nodes[p].scroll.is_some() && nodes[p].scroll_axes.y()) else { return };
+        let Some(st) = self.scroll.scrolls.get_mut(&nodes[s].id) else { return };
+        let cut = f64::from(cut);
+        let before = st.offset;
+        st.offset = (st.offset - cut).max(0.0);
+        let actual = st.offset - before;
+        if actual.abs() > 1e-6 {
+            st.note_anchor_shift(actual);
+            st.note_source(crate::ScrollSource::Programmatic);
+        }
+        st.max = (st.max - cut).max(0.0);
+        if let ScrollMode::Glide { to: GlideTo::Offset(to) | GlideTo::OffsetDetached(to) | GlideTo::ShrunkEnd(to), .. } = &mut st.mode { *to = (*to - cut).max(0.0); }
+    }
+
+    /// Folds `held` (id, points cut below the window) in growth stack `c` of the commit's
+    /// `nodes` just shut under their held headers. Riding their bottom edges up, what shows would
+    /// meet the viewport's end, stop dead and leave the header to come down the rest on its own:
+    /// instead each header comes down the share of the fold's travel the end can't take, so the
+    /// bottom slides `slack` points over the whole shut, on the same spring.
+    pub(in crate::runtime) fn give_way(&mut self, nodes: &[Node], c: usize, held: &[(NodeId, f32)]) {
+        let Some(s) = std::iter::successors(nodes[c].parent, |&p| nodes[p].parent)
+            .find(|&p| nodes[p].scroll.is_some() && nodes[p].scroll_axes.y()) else { return };
+        let Some(st) = self.scroll.scrolls.get(&nodes[s].id) else { return };
+        // How far the content's end sits below the viewport's bottom once the cuts land.
+        let slack = (st.max - st.offset) as f32 - held.iter().map(|&(_, below)| below).sum::<f32>();
+        let travel: f32 = held.iter().filter_map(|(id, _)| self.motion.grows.get(id)).map(|g| g.h - g.target).sum();
+        if travel <= 1.0 || slack >= travel { return; }
+        let share = 1.0 - slack.max(0.0) / travel;
+        for (id, _) in held {
+            if let Some(g) = self.motion.grows.get_mut(id) { g.give = Some(share); }
+        }
+    }
+
+    /// Fold `row`, shutting under its held header with `GrowTrack::give`, shut `d` points
+    /// further times its share: the hold on its header expects it that much lower.
+    pub(in crate::runtime) fn lower_hold(&mut self, row: NodeId, d: f32) {
+        let Some(header) = self.motion.fold_headers.get(&row) else { return };
+        for k in self.scroll.requests.keeps_mut().filter(|k| k.hold.as_ref().is_some_and(|h| h.path == *header)) {
+            k.was += d;
+        }
+    }
+
+    /// A header giving way lands as its viewport's end comes within pinning distance: the end
+    /// brings it the last fraction of a point, rather than the two trading it back and forth.
+    /// Short of that, a frame that shuts more than the end has left clamps the viewport at its
+    /// end before the hold moves it back; the hold stays.
+    pub(in crate::runtime) fn end_takes_over(&mut self) {
+        if self.motion.fold_headers.is_empty() || !self.scroll.requests.has_keeps() { return; }
+        let giving: Vec<&String> = self.motion.fold_headers.iter()
+            .filter(|(id, _)| self.motion.grows.get(id).is_some_and(|g| g.give.is_some_and(|share| (g.h - g.target) * (1.0 - share) < 0.5)))
+            .map(|(_, p)| p).collect();
+        if giving.is_empty() { return; }
+        let pinned = |viewport: &str| self.tree.path_ids.get(viewport).and_then(|id| self.scroll.scrolls.get(id)).is_some_and(|st| st.pinned());
+        self.scroll.requests.step(requests::EndTakesOver { giving: &giving, pinned });
+    }
+
+    /// Empty room below the presented content inside growth stack `c`'s scroll viewport before
+    /// its folds grow (points), matching `scroll_overflow`: present direct in-flow children of `s`
+    /// use `stack_h` for `c`, `stack_extent` for already-applied outer/sibling stacks, and
+    /// `target[3]` otherwise, compared against `nodes[s].target[3]`.
+    pub(in crate::runtime) fn viewport_spare(&self, nodes: &[Node], c: usize, stack_h: f32) -> f32 {
+        let Some(s) = std::iter::successors(nodes[c].parent, |&p| nodes[p].parent)
+            .find(|&p| nodes[p].scroll.is_some() && nodes[p].scroll_axes.y()) else { return 0.0 };
+        let content_bottom = (s + 1..nodes.len())
+            .take_while(|&k| nodes[k].parent >= Some(s))
+            .filter(|&k| nodes[k].parent == Some(s) && nodes[k].in_flow && !self.is_exiting(nodes[k].id))
+            .map(|k| {
+                if k == c {
+                    nodes[c].target[1] + stack_h
+                } else if let Some(ext) = self.motion.stack_extent(nodes, k) {
+                    nodes[k].target[1] + ext as f32
+                } else {
+                    nodes[k].target[3]
+                }
+            })
+            .reduce(f32::max)
+            .unwrap_or(nodes[c].target[1] + stack_h);
+        (nodes[s].target[3] - content_bottom).max(0.0)
+    }
+
+    /// Row `j` of the commit's `nodes`, a fold opening from rest or again while its contents
+    /// draw lifted (`lifted`), in growth stack `c`: with its viewport pinned to its end, or its
+    /// header giving way to it (`giving`), the holds on it, in it or above it let go, so it grows
+    /// from its bottom with the end (or, short of it, the row below) held and its contents still,
+    /// rather than pushing the end down and then snapping its header up as it lands. When opening
+    /// from rest (`!giving && !lifted`), an explicit `Tx::keep_on_screen` holding the fold's header
+    /// or any row at or above it unpins the viewport instead of letting go. `spare` is the empty
+    /// room remaining below the viewport's presented content; returns how much of `spare` this
+    /// fold consumes.
+    pub(in crate::runtime) fn ride_from_end(&mut self, nodes: &[Node], c: usize, j: usize, giving: bool, lifted: bool, spare: f32) -> f32 {
+        let Some(s) = std::iter::successors(nodes[c].parent, |&p| nodes[p].parent)
+            .find(|&p| nodes[p].scroll.is_some() && nodes[p].scroll_axes.y()) else { return 0.0 };
+        let viewport = &nodes[s].path;
+        let pinned = self.scroll.scrolls.get(&nodes[s].id).is_some_and(|st| st.pinned());
+        if !pinned && !giving { return 0.0; }
+        let mut end = j + 1;
+        while end < nodes.len() && nodes[end].parent.is_some_and(|p| p >= j) { end += 1; }
+        let held_above = !giving && !lifted && self.scroll.requests.keeps().any(|k| {
+            k.viewport == *viewport
+                && (nodes.iter().position(|n| n.path == k.path).is_some_and(|i| i < end)
+                    || k.virtual_row.as_ref().is_some_and(|(vp, key, _)| {
+                        *vp == nodes[c].path
+                            && self.commit.virtuals.get(vp).is_some_and(|v| {
+                                match (v.index_of(key), nodes[j].key.as_deref().and_then(|rk| v.index_of(rk))) {
+                                    (Some(ki), Some(ji)) => ki <= ji,
+                                    _ => false,
+                                }
+                            })
+                    }))
+        });
+        if held_above {
+            if let Some(st) = self.scroll.scrolls.get_mut(&nodes[s].id) {
+                st.unpin();
+            }
+            return 0.0;
+        }
+        self.scroll.requests.step(requests::FoldOpens { viewport, end, index: |path: &str| nodes.iter().position(|n| n.path == path) });
+        if !pinned && self.paint.drawn.len() == self.tree.nodes.len()
+            && let Some(below) = nodes.get(end).filter(|n| n.path.starts_with(viewport.as_str()))
+            && let Some(i) = self.tree.nodes.iter().position(|n| n.id == below.id)
+            && let Some(v) = self.tree.nodes.iter().position(|n| n.id == nodes[s].id)
+        {
+            let was = sticky::keep_y(&self.paint.drawn, &self.paint.drawn_scale, i, v);
+            self.scroll.requests.step(requests::Event::Arrive(requests::Request::FoldAnchor(sticky::Keep {
+                path: below.path.clone(),
+                viewport: viewport.clone(),
+                was,
+                virtual_row: None,
+                hold: None,
+                fallbacks: Vec::new(),
+                explicit: false,
+            })));
+        }
+        // How far below the viewport's top the fold's top showed: its header rises that far.
+        let shown = (self.paint.drawn.len() == self.tree.nodes.len()).then(|| {
+            let row = self.tree.nodes.iter().position(|n| n.id == nodes[j].id)?;
+            let view = self.tree.nodes.iter().position(|n| n.id == nodes[s].id)?;
+            let scale = self.paint.drawn_scale.get(view).copied().filter(|&k| k > 1e-4)?;
+            Some(((self.paint.drawn[row][1] - self.paint.drawn[view][1]) / scale).max(0.0))
+        }).flatten().unwrap_or(0.0);
+        let Some(g) = self.motion.grows.get_mut(&nodes[j].id) else { return 0.0 };
+        // And what its contents hid below its bottom edge shows: for a fold opening from rest,
+        // all it opens, so its spring carries it whole with its contents still in its layout.
+        let below = (g.target - g.h - g.lift()).max(0.0);
+        // Only an opening from rest is capped: one reopened mid-shut has contents still riding
+        // its edge in view, and landing the rest at once would jump them.
+        let already_lifted = g.lift() > 1.0 / 64.0;
+        // A nested growth stack has its own presented extent and clip. Capping both it and
+        // its containing row lifts the same content twice, then restores it on different
+        // frames. Only a single growth owner can land an offscreen remainder atomically
+        // with the viewport offset; nested folds must traverse their full spring instead.
+        let nested = nodes[j + 1..end].iter().any(|n| n.growth.is_some())
+            || std::iter::successors(nodes[c].parent, |&p| nodes[p].parent)
+                .take_while(|&p| p != s).any(|p| nodes[p].growth.is_some());
+        let sweep = if already_lifted || nested { f32::INFINITY } else { shown.max(max_end_sweep(nodes[s].target[3] - nodes[s].target[1])) };
+        let consumed = if already_lifted { 0.0 } else { (g.target - g.h).max(0.0).min(spare) };
+        g.ride_up_within(shown + below, sweep, spare);
+        consumed
+    }
+
+    /// Fold `row` in growth stack `ci` landed whole with `r` points of its contents still drawn
+    /// lifted: they come back above it, out of sight, so its viewport's offset steps `r` on and
+    /// the holds on the fold or above it expect it that much higher.
+    pub(in crate::runtime) fn restore_above(&mut self, ci: usize, row: NodeId, r: f32) {
+        let Some(s) = self.viewport_of(ci) else { return };
+        let (path, id) = (self.tree.nodes[s].path.clone(), self.tree.nodes[s].id);
+        let Some(st) = self.scroll.scrolls.get_mut(&id) else { return };
+        if st.pinned() { return; }
+        let delta = f64::from(r);
+        st.offset += delta;
+        st.note_anchor_shift(delta);
+        st.max = st.max.max(st.offset);
+        let Some(&ri) = self.tree.node_index.get(&row) else { return };
+        for k in self.scroll.requests.keeps_mut().filter(|k| k.viewport == path) {
+            if self.tree.find_path(&k.path, |_| true).is_some_and(|i| i <= ri) { k.was -= r; }
+        }
+    }
+}

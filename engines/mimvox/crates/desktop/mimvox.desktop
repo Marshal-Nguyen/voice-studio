@@ -1,0 +1,24 @@
+[Desktop Entry]
+Categories={{categories}}
+Comment={{comment}}
+Comment[uk]=Клонуйте власний голос і озвучуйте ним будь-який текст
+Comment[ru]=Клонируйте собственный голос и озвучивайте им любой текст
+Comment[de]=Klonen Sie Ihre eigene Stimme und lassen Sie sie jeden Text sprechen
+Comment[fr]=Clonez votre propre voix et faites-lui dire n’importe quel texte
+Comment[es]=Clona tu propia voz y haz que diga cualquier texto
+Comment[it]=Clona la tua voce e falle dire qualsiasi testo
+Comment[ja]=自分の声をクローンして、好きなテキストを話させます
+Comment[zh_CN]=克隆你自己的声音，用它说出任何文本
+Comment[pt_BR]=Clone sua própria voz e faça-a dizer qualquer texto
+Comment[ko]=내 목소리를 복제해 어떤 텍스트든 말하게 하세요
+Comment[hi]=अपनी आवाज़ क्लोन करें और उससे कोई भी टेक्स्ट बुलवाएँ
+Comment[tr]=Kendi sesinizi klonlayın ve ona istediğiniz metni söyletin
+Comment[pl]=Sklonuj swój głos i wypowiadaj nim dowolny tekst
+Comment[id]=Kloning suara Anda sendiri dan ucapkan teks apa pun dengannya
+Comment[cs]=Naklonujte si vlastní hlas a řekněte jím jakýkoli text
+Exec={{exec}} %U
+MimeType=application/x-mimvox-licence;
+Icon={{icon}}
+Name={{name}}
+Terminal=false
+Type=Application

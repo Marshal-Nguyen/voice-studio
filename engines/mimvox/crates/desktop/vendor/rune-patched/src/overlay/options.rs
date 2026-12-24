@@ -1,0 +1,498 @@
+//! Placement and input policy for native overlays. Coordinates inside a display are points.
+
+use crate::{Align, OverlaySpec, ScreenEdge};
+
+#[path = "configured.rs"]
+mod configured;
+
+/// An opaque display identity, valid for this event-loop session. Obtain it from `Display::id`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DisplayId(pub(crate) winit::monitor::MonitorHandle, Option<NativeDisplayId>);
+
+/// Native display identity. Windows handles retain their full pointer width.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum NativeDisplayId {
+    MacOS(u32), Windows(isize),
+    /// winit identifies X11 monitors by RandR CRTC. Output IDs can also be targeted below.
+    X11Crtc(u32), X11Output(u32),
+    /// Registry-global wl_output name, not a client-local protocol object ID.
+    Wayland(u32),
+}
+
+impl DisplayId {
+    pub fn native_id(&self) -> Option<NativeDisplayId> { self.1 }
+
+    pub(crate) fn from_monitor(monitor: winit::monitor::MonitorHandle, _wayland: bool) -> Self {
+        #[cfg(target_os = "macos")]
+        let native = { use winit::platform::macos::MonitorHandleExtMacOS; Some(NativeDisplayId::MacOS(monitor.native_id())) };
+        #[cfg(target_os = "windows")]
+        let native = { use winit::platform::windows::MonitorHandleExtWindows; Some(NativeDisplayId::Windows(monitor.hmonitor())) };
+        #[cfg(x11)]
+        let native = Some(if _wayland {
+            use winit::platform::wayland::MonitorHandleExtWayland;
+            NativeDisplayId::Wayland(monitor.native_id())
+        } else {
+            use winit::platform::x11::MonitorHandleExtX11;
+            NativeDisplayId::X11Crtc(monitor.native_id())
+        });
+        // Without the `x11` feature every Linux/BSD monitor is a Wayland output.
+        #[cfg(wayland_only)]
+        let native = { use winit::platform::wayland::MonitorHandleExtWayland; Some(NativeDisplayId::Wayland(monitor.native_id())) };
+        #[cfg(any(target_os = "ios", target_os = "android", target_arch = "wasm32"))]
+        let native = None;
+        Self(monitor, native)
+    }
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub enum DisplayTarget {
+    #[default]
+    Primary,
+    /// The display currently under the pointer. On Wayland, uses the last output where a Rune
+    /// window or layer-shell surface observed pointer or touch input, falling back to the focused
+    /// Rune window's output and then the primary/compositor display.
+    UnderPointer,
+    Id(DisplayId),
+    /// Resolve a native capture/display ID; disconnected IDs fall back to primary.
+    Native(NativeDisplayId),
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum OverlayPlacement {
+    /// Anchored to `edge` (`margin` points inward) and aligned along it (`inset` points from
+    /// start or end). On Windows, all four sides measure from [`crate::Display::work_area`]
+    /// (excluding the taskbar and docked app bars), matching `OverlaySpec`'s default edge
+    /// placement; other platforms measure from the full display bounds.
+    Edge { edge: ScreenEdge, margin: f32, align: Align, inset: f32 },
+    /// Points from the selected display's top-left, not desktop pixels. The rect isn't kept
+    /// on that display, so on [`DisplayTarget::Primary`] it's a global rect that may sit on
+    /// any display: the space [`El::on_screen_layout`] reports in, so an overlay can open
+    /// exactly over an element of a window. On macOS one point space spans displays of any
+    /// scale, and the overlay draws at the backing scale of the display it lands on.
+    /// Elsewhere a rect off the primary display is exact only where displays share a scale.
+    ///
+    /// On Windows, `Rect` stays in full display coordinates for both placement and
+    /// [`ContentSizing`](crate::ContentSizing) (unlike `Edge`, it does not clamp to
+    /// [`crate::Display::work_area`]); pass [`ConfiguredOverlay::max_size`] if a
+    /// content-sized `Rect` overlay should stay within the work area.
+    Rect { x: f32, y: f32, width: f32, height: f32 },
+    /// Covers the entire selected display (including taskbar/menu-bar areas).
+    FullScreen,
+    /// Anchored to the pointer's logical position on the selected display, shifted by `offset`
+    /// (`(dx, dy)` in logical points) and clamped inside the display's logical bounds (or work
+    /// area on Windows). Uses the overlay's resolved logical size. On Wayland, uses the last
+    /// pointer position observed on any Rune window or layer-shell surface on that output; when
+    /// no pointer position is known on the selected display, centers on the display.
+    AtPointer { offset: (f32, f32) },
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum OverlayLevel {
+    #[default]
+    Status,
+    AboveStatus,
+    /// Above Rune's status and picker overlays (macOS level 27).
+    AboveOverlays,
+}
+
+/// Whether an overlay may take keyboard focus. `OverlayCapabilities::nonactivating_keys` says
+/// whether the backend it got can.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum KeyPolicy {
+    /// Never takes keys; a click neither focuses nor activates it.
+    #[default]
+    None,
+    /// Permit `OverlayHandle::request_keys`, and a click on the overlay takes the keys too;
+    /// showing alone never requests focus. macOS: the panel becomes key without activating the
+    /// app. Wayland: layer-shell v4's on-demand keyboard interactivity; XWayland can't. X11: the
+    /// override-redirect window sets the input focus itself; when it hides, focus reverts to the
+    /// root window for the window manager to hand on. Windows: the window is made without
+    /// `WS_EX_NOACTIVATE`, and `request_keys` takes the foreground only when Windows lets this
+    /// process (it just had the user's input, or was given the right); a click always does.
+    OnDemand,
+    /// As `OnDemand`, except on Wayland layer-shell: `request_keys` sets exclusive keyboard
+    /// interactivity, so the overlay keeps the keys wherever the pointer goes until
+    /// `OverlayHandle::release_keys` or a hide. Works on every layer-shell version. While it
+    /// holds them no other surface gets keys, so release them as soon as input ends. As a
+    /// safety net (controlled by [`OverlayOptions::release_keys_on_stall`], on by default), if
+    /// unread input waits for about 2 s without an event-loop turn while holding exclusive keys
+    /// and no secure field holds focus, Rune releases keyboard interactivity back to the
+    /// compositor and delivers a blur once the loop resumes. Other hosts treat it as `OnDemand`.
+    Exclusive,
+}
+
+impl KeyPolicy {
+    /// Whether an overlay with this policy may take keyboard focus (`OnDemand` or `Exclusive`).
+    #[inline]
+    pub fn takes_keys(self) -> bool { !matches!(self, KeyPolicy::None) }
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum OverlayInput {
+    /// Preserve `OverlaySpec::interactive` (whole surface or complete pass-through).
+    #[default]
+    Legacy,
+    /// Pass every click through, and hear no hover. Following remains available when enabled;
+    /// use Regions without `.hit()` elements for a hover-only canvas.
+    None,
+    /// Only elements marked `El::hit()` intercept the pointer.
+    Regions,
+    All,
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+impl OverlayInput {
+    pub(crate) fn resolved(self, interactive: bool) -> Self {
+        match self { Self::Legacy => if interactive { Self::All } else { Self::None }, other => other }
+    }
+}
+
+/// An overlay shows its elements' [`Cursor`](crate::Cursor)s while the pointer is over a hit
+/// area (with [`OverlayInput::Regions`], a hit region). On macOS that works for a non-key
+/// overlay only while its app is frontmost, unless `rune` is built with the
+/// `macos-background-cursor` feature, which uses private API (an App Store review risk).
+#[derive(Clone, Debug)]
+pub struct OverlayOptions {
+    /// None preserves the spec's edge, margin, alignment and inset.
+    pub placement: Option<OverlayPlacement>,
+    pub display: DisplayTarget,
+    /// Re-resolve UnderPointer while visible. Unsupported on Wayland.
+    pub follow_pointer: bool,
+    pub level: OverlayLevel,
+    /// Native best effort, not a security boundary. Use the window number in capture filters.
+    /// Applies only while shown, including the exit fade. On macOS, hidden panels order out
+    /// before restoring sharing, even when prewarmed: alpha zero and a sharing reset alone
+    /// must not leave an excluded window on every Space. Exclusion resumes before ordering in.
+    /// `OverlayHandle::set_exclude_from_capture` changes it later.
+    pub exclude_from_capture: bool,
+    pub keys: KeyPolicy,
+    pub input: OverlayInput,
+    /// Create and warm a hidden native host on the event thread at startup. Desktop hosts
+    /// retain their window and GPU surface across hide/show (unless
+    /// `ConfiguredOverlay::release_gpu_when_hidden`); Wayland must recreate on hide.
+    /// macOS orders the panel in at alpha zero only for a scoped prewarm, then orders it out.
+    /// Initial preparation settles the view, and a prewarmed overlay keeps its CPU glyph and icon
+    /// masks across hides even with `release_gpu_when_hidden` or `release_gpu_after`. Later
+    /// reveals refresh content, geometry and live values while preserving motion elapsed since
+    /// each hidden commit. Hidden motion catches up on poll/reveal without driving a frame loop.
+    pub prewarm: bool,
+    /// Wayland without layer-shell (GNOME): lets an overlay that takes pointer input show on
+    /// XWayland, as an override-redirect window that takes clicks in its input shape and never
+    /// keyboard focus. Off by default: connecting starts XWayland on GNOME, so a host opts in
+    /// explicitly, having checked that it already runs. `KeyPolicy::OnDemand` overlays still
+    /// can't use it. Read when the surface is made, at each show on Wayland;
+    /// `OverlayHandle::set_xwayland_input` changes it.
+    pub xwayland_input: bool,
+    /// Wayland layer-shell: ask the compositor not to idle while shown (`zwp_idle_inhibit_manager_v1`).
+    /// Off by default; `OverlayHandle::set_inhibit_idle` changes it later.
+    pub inhibit_idle: bool,
+    /// Wayland layer-shell: ask the compositor to forward its own keyboard shortcuts to this
+    /// overlay while it holds keyboard focus (`zwp_keyboard_shortcuts_inhibit_manager_v1`).
+    /// Requires a key-taking [`KeyPolicy`]; off by default. `OverlayHandle::set_inhibit_shortcuts`
+    /// changes it later.
+    pub inhibit_shortcuts: bool,
+    /// Wayland layer-shell with [`KeyPolicy::Exclusive`]: release exclusive keyboard interactivity
+    /// if unread input waits for about 2 s without an event-loop turn (never while a secure field
+    /// holds keyboard focus). On by default (`true`). Set to `false` for prompts that must never
+    /// hand keyboard focus back to another client while shown; when `false`, no watchdog thread is
+    /// spawned.
+    pub release_keys_on_stall: bool,
+}
+
+impl Default for OverlayOptions {
+    fn default() -> Self {
+        Self {
+            placement: None,
+            display: DisplayTarget::default(),
+            follow_pointer: false,
+            level: OverlayLevel::default(),
+            exclude_from_capture: false,
+            keys: KeyPolicy::default(),
+            input: OverlayInput::default(),
+            prewarm: false,
+            xwayland_input: false,
+            inhibit_idle: false,
+            inhibit_shortcuts: false,
+            release_keys_on_stall: true,
+        }
+    }
+}
+
+/// Wayland surface role requested by an overlay (`ConfiguredOverlay::wayland`).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum WaylandSurface {
+    /// Default `zwlr_layer_shell_v1` overlay surface (falling back to XWayland or a toplevel when
+    /// layer-shell is unavailable).
+    #[default]
+    Layer,
+    /// `ext_session_lock_surface_v1` bound to the app's active
+    /// [`AppHandle::lock_session`](crate::AppHandle::lock_session) lock on the targeted output.
+    /// Never falls back to XWayland, a toplevel, or an ordinary window.
+    SessionLock,
+}
+
+/// Keeps existing exhaustive `OverlaySpec` literals source compatible.
+pub struct ConfiguredOverlay<T: 'static> {
+    pub spec: OverlaySpec<T>,
+    pub options: OverlayOptions,
+    pub on_key: Option<fn(&mut T, &crate::KeyEvent, &mut crate::Tx) -> bool>,
+    pub on_created: Option<Box<dyn FnMut(OverlayCreated)>>,
+    pub(crate) on_availability: Option<fn(&mut T, crate::Availability, &mut crate::Tx)>,
+    pub(crate) poll: Option<fn(&mut T, f64, &mut crate::Tx) -> bool>,
+    pub(crate) compositor: Option<Box<dyn crate::compose::Compositor<T>>>,
+    pub(crate) setup: Option<fn(&mut T, crate::Waker)>,
+    pub(crate) runtime: crate::app::RuntimeConfig<T>,
+    pub(crate) font_smoothing: Option<crate::FontSmoothing>,
+    pub(crate) wheel_glide: Option<bool>,
+    pub(crate) wheel_curve: Option<crate::WheelCurve>,
+    pub(crate) wheel_line: Option<Option<f32>>,
+    pub(crate) trackpad_momentum: Option<bool>,
+    pub(crate) in_window_popup_menus: Option<bool>,
+    pub(crate) macos_level: Option<isize>,
+    pub(crate) macos_color_space: crate::MacColorSpace,
+    pub(crate) window_backdrop: crate::WindowBackdrop,
+    pub(crate) frame_latency: Option<u32>,
+    pub(crate) wide_color: bool,
+    pub(crate) vsync: bool,
+    pub(crate) keyboard_dispatch: crate::KeyboardDispatch,
+    pub(crate) pointer_dispatch: crate::PointerDispatch,
+    pub(crate) on_materials: Option<crate::system_material::OnMaterials>,
+    pub(crate) animate_reveal: bool,
+    pub(crate) release_after: Option<std::time::Duration>,
+    pub(crate) renderer: crate::RendererKind,
+    pub(crate) sizing: crate::ContentSizing,
+    pub(crate) min_size: Option<(f32, f32)>,
+    pub(crate) max_size: Option<(f32, f32)>,
+    pub(crate) outside_namespace: Option<String>,
+    pub(crate) outside_all_outputs: bool,
+    pub(crate) outside_layer: Option<crate::WaylandLayer>,
+    pub(crate) outside_hole_frame: OutsideHoleFrame,
+    pub(crate) on_outside_press: Option<fn(&mut T, crate::PointerButton, &mut crate::Tx)>,
+    pub(crate) wayland_layer: crate::overlay::wayland_layer::WaylandLayerConfig,
+    pub(crate) wayland_surface: WaylandSurface,
+}
+
+/// Coordinate frame for [`OutsideArea::holes`] on a Wayland layer-shell outside-press catcher.
+///
+/// Set via [`ConfiguredOverlay::outside_hole_frame`] (default [`Self::Catcher`]).
+/// [`OutsideArea::bands`] always stay in the catcher surface's own frame either way, and
+/// [`OutsideArea::holes`] still apply only to the overlay's own output.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum OutsideHoleFrame {
+    /// Holes are measured from the catcher surface's top-left corner in compositor logical
+    /// output/window points (the default).
+    #[default]
+    Catcher,
+    /// Holes are measured from the overlay surface's own top-left corner in compositor logical
+    /// points and translated into the catcher's frame whenever both share the same layout box
+    /// (`exclusive_zone` `0` or `-1`: [`ExclusiveZone::Auto`](crate::ExclusiveZone::Auto),
+    /// [`ExclusiveZone::None`](crate::ExclusiveZone::None),
+    /// [`ExclusiveZone::Ignore`](crate::ExclusiveZone::Ignore), or
+    /// [`OverlayPlacement::FullScreen`]).
+    ///
+    /// Translated holes are clipped only to the catcher's bounds (not the overlay's own box), so
+    /// negative or extended rectangles can exclude adjacent controls beside a bottom- or
+    /// right-anchored card. Holes recompute automatically when the catcher resizes or the
+    /// overlay's placement, anchors, margins, or size change.
+    ///
+    /// Under [`ExclusiveZone::Reserve`](crate::ExclusiveZone::Reserve) (positive exclusive zone),
+    /// overlay-local holes are ignored while [`OutsideArea::bands`] still apply (logging once in
+    /// debug builds when non-empty holes are supplied).
+    Overlay,
+}
+
+/// Click-through areas left out of a Wayland layer-shell overlay's outside-press catcher.
+///
+/// By default both [`Self::holes`] and [`Self::bands`] are expressed in the **catcher surface's
+/// own frame** in compositor logical (output/window) points — not view points scaled by
+/// [`Cx::zoom`](crate::Cx::zoom). Use [`ConfiguredOverlay::outside_hole_frame`] with
+/// [`OutsideHoleFrame::Overlay`] to supply [`Self::holes`] relative to the overlay surface's own
+/// top-left corner instead; [`Self::bands`] always stay in the catcher's frame. If you derive a
+/// hole or band from layout inside a zoomed view, multiply by that view's zoom factor first.
+///
+/// The catcher's exclusive zone follows the owning overlay's resolved
+/// [`ExclusiveZone`](crate::ExclusiveZone):
+/// - **Clear area (`exclusive_zone = 0`):** when the overlay resolves to `>= 0`
+///   ([`ExclusiveZone::Auto`](crate::ExclusiveZone::Auto) on non-fullscreen placements,
+///   [`ExclusiveZone::None`](crate::ExclusiveZone::None), and
+///   [`ExclusiveZone::Reserve`](crate::ExclusiveZone::Reserve)). The catcher spans the area left
+///   once every positive exclusive zone (including the overlay itself when it reserves space) is
+///   taken, matching [`OverlayPlacement::Rect`] margin coordinates; zone-holding bars lie outside
+///   the catcher and need no holes.
+/// - **Whole output (`exclusive_zone = -1`):** when the overlay resolves to `< 0`
+///   ([`ExclusiveZone::Ignore`](crate::ExclusiveZone::Ignore), or
+///   [`ExclusiveZone::Auto`](crate::ExclusiveZone::Auto) on [`OverlayPlacement::FullScreen`]).
+///
+/// Changing the overlay's exclusive zone or placement live updates the catcher's exclusive zone in
+/// place without recreating the surface.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct OutsideArea {
+    /// Rectangles (`[x, y, width, height]` in logical output/window points, relative to the
+    /// catcher surface by default or the overlay surface under [`OutsideHoleFrame::Overlay`]) left
+    /// click-through on the overlay's own output catcher (for example the overlay card). When
+    /// [`ConfiguredOverlay::outside_all_outputs`] is `true`, holes apply only to the overlay's own
+    /// output. Each positive-area rectangle is grown outward to whole points and clipped to the
+    /// catcher's bounds; non-finite or non-positive ones are ignored.
+    pub holes: Vec<[f32; 4]>,
+    /// Edge strips in CSS `[top, right, bottom, left]` order (matching
+    /// [`Cx::safe_area`](crate::Cx::safe_area) and [`El::border_sides`](crate::El::border_sides)),
+    /// measured inward from each edge of the catcher's configured size in logical output/window
+    /// points (for example an auto-hiding bar's reveal strip along the bottom or right edge of the
+    /// clear area). When [`ConfiguredOverlay::outside_all_outputs`] is `true`, bands apply to
+    /// every output's catcher. Each positive finite band is grown inward to whole points via
+    /// `ceil` and clamped to the catcher's configured size; non-finite or non-positive values are
+    /// ignored.
+    pub bands: [f32; 4],
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct OverlayCreated {
+    /// The actual macOS panel CGWindowID, available before its first show.
+    pub window_number: Option<u32>,
+    pub capabilities: OverlayCapabilities,
+}
+
+/// Native capability, distinct from whether an overlay could be created.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum OverlaySupport {
+    #[default]
+    Unknown,
+    Supported,
+    /// The OS accepted a capture-exclusion request; capture clients may still need a filter.
+    Requested,
+    Unsupported,
+    Failed,
+}
+
+/// What the overlay's backend can do. `Unsupported` in `placement`, `always_on_top` or
+/// `click_through` marks a degraded backing, such as the plain Wayland toplevel an overlay
+/// falls back to without layer-shell or XWayland (GNOME), so an app can adapt.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct OverlayCapabilities {
+    pub capture_exclusion: OverlaySupport,
+    pub nonactivating_keys: OverlaySupport,
+    pub global_pointer: OverlaySupport,
+    /// The overlay goes where its edge, rect or display target says. A Wayland toplevel can't
+    /// position itself: the compositor places it.
+    pub placement: OverlaySupport,
+    /// The overlay stays above other windows. A Wayland toplevel stacks like any window.
+    pub always_on_top: OverlaySupport,
+    /// Clicks outside `OverlayInput::Regions` hit regions reach what's under the overlay. A
+    /// Wayland toplevel takes no input at all under `OverlayInput::None`, but under `Regions`
+    /// its whole surface takes clicks.
+    pub click_through: OverlaySupport,
+    /// Whether the overlay can inhibit idle while shown (`zwp_idle_inhibit_manager_v1` on Wayland
+    /// layer-shell). `Unknown` until a surface exists; reading it binds nothing.
+    pub idle_inhibit: OverlaySupport,
+    /// Whether the overlay can inhibit compositor keyboard shortcuts while it holds keyboard focus
+    /// (`zwp_keyboard_shortcuts_inhibit_manager_v1` on Wayland layer-shell for a key-taking
+    /// [`KeyPolicy`]). `Unknown` until a surface exists; reading it binds nothing.
+    pub shortcuts_inhibit: OverlaySupport,
+    /// Whether this overlay can host a Wayland layer-shell outside-press catcher
+    /// (`ConfiguredOverlay::outside` + `OverlayHandle::set_outside`). `Supported` only for a
+    /// Wayland layer-shell overlay built with `outside` when the compositor advertises
+    /// `wp_viewporter` and either `wp_single_pixel_buffer_manager_v1` or `wl_shm` (probed on
+    /// connect without binding); `Unsupported` elsewhere.
+    pub outside: OverlaySupport,
+}
+
+impl OverlayCapabilities {
+    /// A backend that places, stacks and passes clicks through as asked (every one but the
+    /// Wayland toplevel fallback), with what else it reports.
+    #[cfg_attr(any(target_arch = "wasm32", target_os = "ios", target_os = "android"), allow(dead_code))]
+    pub(crate) const fn placed(capture_exclusion: OverlaySupport, nonactivating_keys: OverlaySupport, global_pointer: OverlaySupport) -> Self {
+        let s = OverlaySupport::Supported;
+        OverlayCapabilities { capture_exclusion, nonactivating_keys, global_pointer, placement: s, always_on_top: s, click_through: s, idle_inhibit: OverlaySupport::Unsupported, shortcuts_inhibit: OverlaySupport::Unsupported, outside: OverlaySupport::Unsupported }
+    }
+}
+
+/// Clamps an overlay of logical `size` anchored at `pointer` + `offset` inside logical `area`.
+/// Falls back to centering inside `area` when `pointer` is absent or non-finite.
+pub(crate) fn clamp_at_pointer(size: (f32, f32), offset: (f32, f32), pointer: Option<(f32, f32)>, area: (f32, f32)) -> (f32, f32) {
+    let w = if size.0.is_finite() { size.0.max(1.0) } else { 1.0 };
+    let h = if size.1.is_finite() { size.1.max(1.0) } else { 1.0 };
+    let aw = if area.0.is_finite() && area.0 > 0.0 { area.0 } else { 0.0 };
+    let ah = if area.1.is_finite() && area.1 > 0.0 { area.1 } else { 0.0 };
+    let max_x = (aw - w).max(0.0);
+    let max_y = (ah - h).max(0.0);
+    match pointer {
+        Some((px, py)) if px.is_finite() && py.is_finite() => {
+            let dx = if offset.0.is_finite() { offset.0 } else { 0.0 };
+            let dy = if offset.1.is_finite() { offset.1 } else { 0.0 };
+            ((px + dx).clamp(0.0, max_x), (py + dy).clamp(0.0, max_y))
+        }
+        _ => (max_x / 2.0, max_y / 2.0),
+    }
+}
+
+/// Bounds in logical points, local to a display, using `pointer` (in the same local logical space)
+/// for `OverlayPlacement::AtPointer`.
+pub(crate) fn local_rect_with_pointer(at: crate::overlay::Placement, placement: Option<OverlayPlacement>, area: (f32, f32), pointer: Option<(f32, f32)>) -> [f32; 4] {
+    let (edge, margin, align, inset) = match placement {
+        Some(OverlayPlacement::FullScreen) => return [0.0, 0.0, area.0, area.1],
+        Some(OverlayPlacement::Rect { x, y, width, height }) => return [x, y, width.max(1.0), height.max(1.0)],
+        Some(OverlayPlacement::AtPointer { offset }) => {
+            let (w, h) = (at.size.0.max(1.0), at.size.1.max(1.0));
+            let (x, y) = clamp_at_pointer((w, h), offset, pointer, area);
+            return [x, y, w, h];
+        }
+        Some(OverlayPlacement::Edge { edge, margin, align, inset }) => (edge, margin, align, inset),
+        None => (at.edge, at.margin, at.align, at.inset),
+    };
+    let (w, h) = (at.size.0.max(1.0), at.size.1.max(1.0));
+    let (x, y) = match edge {
+        ScreenEdge::Top => (
+            match align { Align::Start => inset, Align::Center => (area.0 - w) / 2.0, Align::End => area.0 - w - inset },
+            margin,
+        ),
+        ScreenEdge::Bottom => (
+            match align { Align::Start => inset, Align::Center => (area.0 - w) / 2.0, Align::End => area.0 - w - inset },
+            area.1 - h - margin,
+        ),
+        ScreenEdge::Left => (
+            margin,
+            match align { Align::Start => inset, Align::Center => (area.1 - h) / 2.0, Align::End => area.1 - h - inset },
+        ),
+        ScreenEdge::Right => (
+            area.0 - w - margin,
+            match align { Align::Start => inset, Align::Center => (area.1 - h) / 2.0, Align::End => area.1 - h - inset },
+        ),
+    };
+    [x, y, w, h]
+}
+
+/// Bounds in logical points, local to a display. Also shared by native placement tests.
+#[cfg_attr(target_arch = "wasm32", allow(dead_code))]
+pub(crate) fn local_rect(at: crate::overlay::Placement, placement: Option<OverlayPlacement>, area: (f32, f32)) -> [f32; 4] {
+    local_rect_with_pointer(at, placement, area, None)
+}
+
+pub(crate) fn contains(rect: [f32; 4], x: f32, y: f32) -> bool {
+    x >= rect[0] && y >= rect[1] && x < rect[2] && y < rect[3]
+}
+
+/// Bounds and pointer share one native coordinate space. Never rescale desktop origins.
+pub(crate) fn choose_display(bounds: &[[f64; 4]], primary: Option<usize>, requested: Option<usize>, pointer: Option<(f64, f64)>) -> Option<usize> {
+    requested.filter(|i| *i < bounds.len()).or_else(|| pointer.and_then(|(x, y)| {
+        bounds.iter().position(|r| x >= r[0] && y >= r[1] && x < r[2] && y < r[3])
+    })).or(primary.filter(|i| *i < bounds.len())).or_else(|| (!bounds.is_empty()).then_some(0))
+}
+
+/// The scale of the display holding most of `frame` (`[x, y, w, h]`), as AppKit picks a
+/// window's backing scale; `None` when it's on none. `displays` are `(frame, scale)` in the
+/// same space.
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+pub(crate) fn scale_under(frame: [f64; 4], displays: &[([f64; 4], f64)]) -> Option<f64> {
+    let overlap = |d: [f64; 4]| {
+        let w = (frame[0] + frame[2]).min(d[0] + d[2]) - frame[0].max(d[0]);
+        let h = (frame[1] + frame[3]).min(d[1] + d[3]) - frame[1].max(d[1]);
+        w.max(0.0) * h.max(0.0)
+    };
+    displays.iter().map(|&(d, scale)| (overlap(d), scale)).filter(|(area, _)| *area > 0.0)
+        .max_by(|a, b| a.0.total_cmp(&b.0)).map(|(_, scale)| scale)
+}
+
+#[cfg(test)]
+#[path = "options_tests.rs"]
+mod tests;

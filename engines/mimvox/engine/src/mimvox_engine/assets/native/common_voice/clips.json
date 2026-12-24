@@ -1,0 +1,33 @@
+{
+ "corpus": "Common Voice Corpus 17.0 (https://commonvoice.mozilla.org), Mozilla and its volunteers, CC0 1.0; modified: cut, joined, levelled to -23 LUFS and encoded as Opus",
+ "clips": {
+  "eu": [
+   {
+    "file": "eu-man.ogg",
+    "text": "Batzuetan metatu egiten zaizkit mezuak sarrera-ontzian. Artikulu hau teknika horien bilketa apala baino ez da.",
+    "f0": 112.0,
+    "source": "eu/test/common_voice_eu_18275120.mp3, eu/test/common_voice_eu_18275117.mp3"
+   },
+   {
+    "file": "eu-woman.ogg",
+    "text": "Ikasle batzuk gure hezkuntza sistematik analfabeto funtzional ateratzen dira. Arazoa da ez dela egongo planak berregiteko beste hamarkadarik.",
+    "f0": 200.7,
+    "source": "eu/test/common_voice_eu_18278246.mp3, eu/test/common_voice_eu_18278249.mp3"
+   }
+  ],
+  "ba": [
+   {
+    "file": "ba-man.ogg",
+    "text": "Нуриханов етер-етмәҫтән туҡтап ҡалды. Бәлки, уңы аҫырға маташҡандарҙыр. Беҙҙең әсәйебеҙ улай булманы!",
+    "f0": 127.1,
+    "source": "ba/test/common_voice_ba_25383705.mp3, ba/test/common_voice_ba_25383707.mp3, ba/test/common_voice_ba_25383780.mp3"
+   },
+   {
+    "file": "ba-woman.ogg",
+    "text": "Барыһына ла минән сәләм әйтегеҙ. Нисек йәшәйһегеҙ тип һораһалар, бер үк ошаҡлаша күрмәгеҙ. Мине ишек төбөндә Әмилә түҙемһеҙләнеп көткән икән.",
+    "f0": 221.4,
+    "source": "ba/test/common_voice_ba_25383773.mp3, ba/test/common_voice_ba_25383772.mp3, ba/test/common_voice_ba_25383775.mp3"
+   }
+  ]
+ }
+}

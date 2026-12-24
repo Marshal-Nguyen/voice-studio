@@ -1,0 +1,137 @@
+name: Fresh setup
+
+on:
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fresh-setup-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  setup:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: Linux, os: ubuntu-latest, backend: cpu }
+          - { name: Windows, os: windows-latest, backend: cpu }
+          - { name: macOS, os: macos-latest, backend: cpu }
+          - { name: Windows CUDA, os: windows-latest, backend: cuda }
+          - { name: Linux CUDA, os: ubuntu-latest, backend: cuda }
+          - { name: Windows ROCm, os: windows-latest, backend: rocm }
+          - { name: Linux ROCm, os: ubuntu-latest, backend: rocm }
+          - { name: Windows XPU, os: windows-latest, backend: xpu }
+          - { name: Linux XPU, os: ubuntu-latest, backend: xpu }
+    defaults:
+      run:
+        shell: bash
+        working-directory: app dir
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          path: app dir
+
+      - uses: astral-sh/setup-uv@v10.3.3
+        with:
+          version: "0.13.13"
+          enable-cache: false
+
+      - name: Free space before
+        run: df -h "$RUNNER_TEMP"
+
+      - name: Setup on an empty data folder
+        run: |
+          unset UV_CACHE_DIR
+          profile="$RUNNER_TEMP/profile"
+          mkdir -p "$profile"
+          case "$RUNNER_OS" in
+            Linux) export XDG_CONFIG_HOME="$profile"; location="$profile/mimvox/location.toml" ;;
+            macOS) export HOME="$profile"; location="$profile/Library/Application Support/mimvox/location.toml" ;;
+            Windows) export LOCALAPPDATA="$profile"; location="$profile/mimvox/location.toml" ;;
+          esac
+          script=tools/setup/setup.py
+          if [[ $RUNNER_OS == Windows ]]; then script="\\\\?\\$(cygpath -w "$PWD")\\tools\\setup\\setup.py"; fi
+          uv run --no-project --python 3.12 python "$script" --data-dir "$RUNNER_TEMP/data dir" --yes \
+            --backend ${{ matrix.backend }} \
+            --skip-toolchain --skip-models --force \
+            --components speech,omnivoice,training,translation,native_accent,music_removal,ukrainian,voxcpm,chatterbox,zonos,dots,qwen,cast
+          if [[ ! -f "$location" ]]; then echo "::error::setup wrote no $location"; exit 1; fi
+
+      - name: Check the runtime
+        run: |
+          export LC_ALL=C
+          runtime="$RUNNER_TEMP/data dir/runtime"
+          if [[ "$RUNNER_OS" == Windows ]]; then python=Scripts/python.exe; llama=llama-server.exe; else python=bin/python; llama=llama-server; fi
+          pins() {
+            tr -d '\r' | grep -E '^[A-Za-z0-9][^ ]*==' | sed -E 's/\+[^;[:space:]]*$//' \
+              | awk -F'==' '{ n = tolower($1); gsub(/[-_.]+/, "-", n); print n "==" $2 }' \
+              | grep -vE '^(nvidia-|cuda-|triton==|pytorch-triton==|triton-rocm==|rocm==|rocm-|amd-torch-|intel-|dpcpp-|impi-|mkl==|oneccl|onemkl-|pyelftools==|tbb==|tcmlib==|triton-xpu==|umf==)' | sort -u
+          }
+          status=0
+          check() {
+            local py="$runtime/$1/.venv/$python" unlocked build=${{ matrix.backend }}
+            local tag=${build/#cuda/cu}  # the CUDA build is tagged +cu128
+            if [[ "$RUNNER_OS" != macOS ]] && ! "$py" -c "import sys, torch; sys.exit('+$tag' not in torch.__version__)"; then
+              echo "::error::$1 does not have the $build build of torch"
+              status=1
+            fi
+            unlocked=$(comm -23 <(uv pip freeze --python "$py" | pins) <(pins < "tools/setup/locks/$1.txt"))
+            if [[ -n "$unlocked" ]]; then
+              echo "::error::$1 has packages that are not in tools/setup/locks/$1.txt:"
+              echo "$unlocked"
+              status=1
+            fi
+            if ! "$py" -c "$2"; then echo "::error::$1: $2 failed"; status=1; fi
+          }
+          if [[ -d "$runtime/ffmpeg" ]] && ! "$runtime/ffmpeg/ffmpeg" -version; then echo "::error::the portable ffmpeg does not run"; status=1; fi
+          check engine 'import omnivoice, whisper'
+          check holos 'from holos.models import HolosTTS'
+          check engine '
+          import importlib.util, sys, types
+          package = types.ModuleType("chatterbox")
+          package.__path__ = list(importlib.util.find_spec("chatterbox").submodule_search_locations)
+          sys.modules["chatterbox"] = package
+          from chatterbox.models.s3gen import S3Gen'
+          check voxcpm 'from voxcpm import VoxCPM'
+          check chatterbox 'from chatterbox.mtl_tts import ChatterboxMultilingualTTS'
+          check zonos 'import num2words, soundfile; from transformers import AutoModel'
+          check dots 'import librosa; from dots_tts.models.dots_tts.model import DotsTtsModel'
+          check qwen '
+          import sys, types
+          older = types.ModuleType("qwen_tts.core.tokenizer_25hz.vq.speech_vq")
+          older.WhisperEncoderVQ = older.XVectorExtractor = None
+          sys.modules[older.__name__] = older
+          from qwen_tts import Qwen3TTSModel'
+          check applio 'import torch, faiss, librosa, torchcrepe'
+          if [[ "$RUNNER_OS" == macOS ]]; then
+            check engine '
+          import sys, torch
+          sys.path.insert(0, "engine/src")
+          from mimvox_engine import mel_roformer
+          torch.manual_seed(1)
+          model = mel_roformer.MelBandRoformer().eval()
+          audio = torch.randn(1, 2, 88200) * 0.1
+          with torch.inference_mode():
+              expected = model(audio)
+              error = float((model.to("mps")(audio) - expected).std() / expected.std())
+          print("music removal on MPS differs from the CPU by", error)
+          sys.exit(error > 0.01)'
+            for tool in ffmpeg ffprobe; do
+              if ! "$runtime/ffmpeg/$tool" -v error -decoders | grep -w mp3float; then echo "::error::$tool does not run"; status=1; fi
+            done
+          fi
+          if [[ ! -f "$runtime/llama/$llama" ]]; then echo "::error::no $llama in $runtime/llama"; status=1; fi
+          exit $status
+
+      - name: Disk use
+        if: always()
+        run: |
+          df -h "$RUNNER_TEMP"
+          du -sh "$RUNNER_TEMP/data dir" "$RUNNER_TEMP/data dir"/* "$RUNNER_TEMP/data dir/runtime"/* 2>/dev/null || true

@@ -1,0 +1,479 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mimvox: clone your own voice on your own computer</title>
+<meta name="description" content="A desktop app that clones your own voice on your own computer. Type text in any of 70 languages and hear it in your voice. No account, no cloud.">
+<link rel="icon" href="icon.png">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Mimvox">
+<meta property="og:title" content="Mimvox: clone your own voice on your own computer">
+<meta property="og:description" content="A desktop app that clones your own voice on your own computer. Type text in any of 70 languages and hear it in your voice. No account, no cloud.">
+<link rel="canonical" href="https://hevlich.com/mimvox/">
+<meta property="og:url" content="https://hevlich.com/mimvox/">
+<meta property="og:image" content="https://hevlich.com/mimvox/social-preview.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "name": "Mimvox",
+  "description": "A desktop app that clones your own voice on your own computer. Type text in any of 70 languages and hear it in your voice. No account, no cloud.",
+  "url": "https://hevlich.com/mimvox/",
+  "image": "https://hevlich.com/mimvox/social-preview.png",
+  "applicationCategory": "MultimediaApplication",
+  "operatingSystem": "Windows, macOS, Linux",
+  "downloadUrl": "https://github.com/tarpetos/mimvox/releases/latest",
+  "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}
+}
+</script>
+<style>
+  :root {
+    --bg-top: #0b131f; --bg-bottom: #070c13;
+    --panel: rgba(22, 34, 52, 0.55); --panel-line: rgba(156, 210, 255, 0.16);
+    --text: #eef3f9; --dim: #afbbcb; --faint: #7d8a9c;
+    --accent: #9cd2ff; --accent-top: #aedaff; --accent-bottom: #5faaf0; --on-accent: #08111b;
+    --ok: #6fd08c; --warn: #ffd27a; --bad: #ff7a85;
+    --radius: 22px;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0; color: var(--text); line-height: 1.55;
+    font: 16px/1.55 system-ui, -apple-system, "Segoe UI", "Noto Sans", Ubuntu, Roboto, sans-serif;
+    background:
+      radial-gradient(900px 500px at 15% -5%, rgba(79, 163, 245, 0.18), transparent 60%),
+      radial-gradient(800px 600px at 95% 10%, rgba(64, 160, 170, 0.12), transparent 60%),
+      linear-gradient(var(--bg-top), var(--bg-bottom)) fixed;
+    min-height: 100vh;
+  }
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  .wrap { max-width: 1080px; margin: 0 auto; padding: 0 24px; }
+  header.top { position: sticky; top: 0; z-index: 5; backdrop-filter: blur(14px); background: rgba(7, 12, 19, 0.6); border-bottom: 1px solid var(--panel-line); }
+  header.top .wrap { display: flex; align-items: center; gap: 24px; height: 64px; }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 19px; color: var(--text); }
+  .brand img { width: 32px; height: 32px; border-radius: 8px; }
+  nav { margin-left: auto; display: flex; gap: 22px; font-size: 15px; }
+  nav a { color: var(--dim); white-space: nowrap; }
+  nav svg { width: 17px; height: 17px; margin-right: 7px; vertical-align: calc(0.5cap - 8.5px); }
+  nav a:hover { color: var(--text); text-decoration: none; }
+
+  .hero { text-align: center; padding: 72px 0 40px; }
+  .hero img.logo { width: 112px; height: 112px; filter: drop-shadow(0 12px 40px rgba(79, 163, 245, 0.35)); }
+  h1 { font-size: clamp(34px, 5.4vw, 56px); line-height: 1.1; margin: 22px 0 16px; letter-spacing: -0.02em; }
+  .lead { font-size: 19px; color: var(--dim); max-width: 720px; margin: 0 auto; }
+  .chips { display: flex; justify-content: center; flex-wrap: wrap; gap: 10px; margin: 26px 0 0; }
+  .chip { border: 1px solid var(--panel-line); background: var(--panel); border-radius: 999px; padding: 6px 14px; font-size: 14px; color: var(--dim); }
+  a.chip:hover { text-decoration: none; border-color: var(--accent); color: var(--text); }
+
+  .download { margin: 38px auto 0; display: flex; flex-direction: column; align-items: center; gap: 14px; }
+  .btn {
+    display: inline-flex; align-items: center; gap: 12px; border-radius: 999px; padding: 15px 30px;
+    font-weight: 650; font-size: 18px; color: var(--on-accent);
+    background: linear-gradient(var(--accent-top), var(--accent-bottom));
+    box-shadow: 0 10px 40px rgba(79, 163, 245, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.5);
+  }
+  .btn:hover { text-decoration: none; filter: brightness(1.06); }
+  .btn svg { width: 22px; height: 22px; }
+  .meta { color: var(--faint); font-size: 14px; }
+  .support-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }
+  .sbtn {
+    display: inline-flex; align-items: center; gap: 10px; border-radius: 999px; padding: 14px 28px;
+    font-weight: 650; font-size: 18px; color: var(--text); background: var(--panel); border: 1px solid;
+  }
+  .sbtn:hover { text-decoration: none; }
+  .sbtn svg { width: 20px; height: 20px; }
+  .sbtn.sp { border-color: rgba(234, 74, 170, 0.6); }
+  .sbtn.sp svg { color: #ea4aaa; }
+  .sbtn.sp:hover { background: rgba(234, 74, 170, 0.12); }
+  .sbtn.pa { border-color: rgba(249, 104, 84, 0.6); }
+  .sbtn.pa svg { color: #f96854; }
+  .sbtn.pa:hover { background: rgba(249, 104, 84, 0.12); }
+  .sbtn.kf { border-color: rgba(255, 94, 91, 0.6); }
+  .sbtn.kf svg { color: #ff5e5b; }
+  .sbtn.kf:hover { background: rgba(255, 94, 91, 0.12); }
+  .others { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+  .others a { border: 1px solid var(--panel-line); background: var(--panel); border-radius: 999px; padding: 8px 16px; font-size: 14px; color: var(--text); }
+  .others a:hover { border-color: var(--accent); text-decoration: none; }
+  .others a span { color: var(--faint); margin-left: 6px; }
+
+  .shot { margin: 56px auto 0; border-radius: var(--radius); overflow: hidden; border: 1px solid var(--panel-line); box-shadow: 0 30px 80px rgba(0, 0, 0, 0.5); }
+  .shot img { display: block; width: 100%; height: auto; }
+  .video { position: relative; aspect-ratio: 16 / 9; margin-top: 0; }
+  .video a, .video iframe { display: block; width: 100%; height: 100%; border: 0; }
+  .video img { height: 100%; object-fit: cover; }
+  .caption { color: var(--dim); font-size: 15px; margin: 14px 4px 0; }
+
+  section { padding: 72px 0 8px; }
+  h2 { font-size: 32px; margin: 0 0 10px; letter-spacing: -0.01em; }
+  .sub { color: var(--dim); margin: 0 0 28px; max-width: 760px; }
+  .panel { background: var(--panel); border: 1px solid var(--panel-line); border-radius: var(--radius); padding: 22px 24px; }
+
+  .listen { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; }
+  .take { display: grid; grid-template-columns: auto 1fr; gap: 6px 16px; align-items: center; }
+  .take h3 { margin: 0; font-size: 16px; }
+  .take h3 small { color: var(--faint); font-weight: 500; margin-left: 6px; }
+  .take p { grid-column: 1 / -1; margin: 6px 0 0; color: var(--dim); font-size: 14.5px; }
+  .play {
+    grid-row: span 2; width: 52px; height: 52px; border-radius: 50%; border: 0; cursor: pointer; display: grid; place-items: center;
+    color: var(--on-accent); background: linear-gradient(var(--accent-top), var(--accent-bottom));
+    box-shadow: 0 6px 24px rgba(79, 163, 245, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.5);
+  }
+  .play:hover { filter: brightness(1.07); }
+  .play:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+  .play svg { width: 20px; height: 20px; }
+  .play .pause, .take.on .play .start { display: none; }
+  .take.on .play .pause { display: block; }
+  .bar { display: flex; align-items: center; gap: 12px; color: var(--faint); font-size: 13px; font-variant-numeric: tabular-nums; }
+  .track { position: relative; flex: 1; height: 6px; border-radius: 3px; background: rgba(156, 210, 255, 0.14); cursor: pointer; }
+  .track::before { content: ""; position: absolute; inset: -8px 0; }
+  .fill { position: absolute; inset: 0 auto 0 0; width: 0; border-radius: 3px; background: linear-gradient(90deg, var(--accent-bottom), var(--accent-top)); }
+  .knob { position: absolute; top: 50%; left: 0; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; background: #fff; box-shadow: 0 1px 6px rgba(0, 0, 0, 0.5); opacity: 0; transition: opacity 0.15s; }
+  .take.on .knob, .track:hover .knob { opacity: 1; }
+  .note { color: var(--faint); font-size: 13.5px; margin-top: 14px; }
+
+  .features { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+  .features h3 { margin: 0 0 6px; font-size: 17px; }
+  .features p { margin: 0; color: var(--dim); font-size: 15px; }
+  .features .ico { font-size: 22px; margin-bottom: 8px; color: var(--accent); }
+
+  table { width: 100%; border-collapse: collapse; font-size: 15px; }
+  th, td { text-align: left; padding: 12px 14px; border-bottom: 1px solid var(--panel-line); vertical-align: top; }
+  th { color: var(--dim); font-weight: 600; }
+  td b { color: var(--text); }
+  .yes { color: var(--ok); font-weight: 600; }
+  .slow { color: var(--warn); }
+  .no { color: var(--faint); }
+  .reqs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-top: 16px; }
+  .reqs .panel b { display: block; font-size: 22px; color: var(--text); }
+  .reqs .panel span { color: var(--dim); font-size: 14.5px; }
+
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  pre { background: rgba(0, 0, 0, 0.35); border: 1px solid var(--panel-line); border-radius: 12px; padding: 12px 14px; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13.5px; margin: 8px 0 0; color: var(--text); }
+  code { font-family: ui-monospace, "SF Mono", "Cascadia Code", Consolas, monospace; }
+  .os { color: var(--faint); font-size: 13px; margin-top: 14px; }
+  .warn-box { border-color: rgba(255, 210, 122, 0.35); background: rgba(255, 210, 122, 0.06); }
+  .warn-box h3 { margin: 0 0 8px; color: var(--warn); }
+  .warn-box ul { margin: 0; padding-left: 20px; color: var(--dim); }
+  .warn-box li { margin: 6px 0; }
+
+  footer { margin-top: 80px; border-top: 1px solid var(--panel-line); padding: 32px 0 48px; color: var(--faint); font-size: 14px; }
+  footer .wrap { display: flex; flex-wrap: wrap; gap: 18px 28px; align-items: center; }
+  footer .links { display: flex; flex-wrap: wrap; gap: 18px; }
+  footer .support { margin-left: auto; display: flex; gap: 10px; }
+  .pill { border: 1px solid var(--panel-line); border-radius: 999px; padding: 7px 14px; color: var(--text); }
+  .pill.sp { border-color: rgba(234, 74, 170, 0.5); }
+  .pill.pa { border-color: rgba(249, 104, 84, 0.5); }
+  .pill.kf { border-color: rgba(255, 94, 91, 0.5); }
+
+  @media (max-width: 860px) {
+    nav { display: none; }
+    .features, .reqs { grid-template-columns: 1fr 1fr; }
+    .listen, .two { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 560px) {
+    .features, .reqs { grid-template-columns: 1fr; }
+    table { font-size: 13px; }
+    th, td { padding: 10px 5px; }
+    footer .support { margin-left: 0; }
+  }
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="#"><img src="icon.png" alt="">Mimvox</a>
+    <nav>
+      <a href="#listen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a9 9 0 0 1 18 0v7a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3"/></svg>Listen</a>
+      <a href="#features"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.94 15.5A2 2 0 0 0 8.5 14.06l-6.14-1.58a.5.5 0 0 1 0-.96L8.5 9.94A2 2 0 0 0 9.94 8.5l1.58-6.14a.5.5 0 0 1 .96 0L14.06 8.5A2 2 0 0 0 15.5 9.94l6.14 1.58a.5.5 0 0 1 0 .96L15.5 14.06a2 2 0 0 0-1.44 1.44l-1.58 6.14a.5.5 0 0 1-.96 0z"/></svg>Features</a>
+      <a href="#requirements"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M15 2v2M15 20v2M2 15h2M2 9h2M20 15h2M20 9h2M9 2v2M9 20v2"/></svg>Requirements</a>
+      <a href="https://hevlich.com/mimvox/commercial"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12.586 2.586A2 2 0 0 0 11.172 2H4a2 2 0 0 0-2 2v7.172a2 2 0 0 0 .586 1.414l8.704 8.704a2.426 2.426 0 0 0 3.42 0l6.58-6.58a2.426 2.426 0 0 0 0-3.42z"/><circle cx="7.5" cy="7.5" r=".5" fill="currentColor"/></svg>Commercial</a>
+      <a href="#safety"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg>Safe download</a>
+      <a href="https://github.com/tarpetos/mimvox"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 .5a12 12 0 0 0-3.8 23.4c.6.1.8-.3.8-.6v-2.2c-3.3.7-4-1.4-4-1.4-.6-1.4-1.4-1.8-1.4-1.8-1.1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1.1 1.8 2.8 1.3 3.5 1 .1-.8.4-1.3.8-1.6-2.7-.3-5.5-1.3-5.5-5.9 0-1.3.5-2.4 1.2-3.2-.1-.3-.5-1.5.1-3.2 0 0 1-.3 3.3 1.2a11.5 11.5 0 0 1 6 0C17.3 4.6 18.3 5 18.3 5c.6 1.7.2 2.9.1 3.2.8.8 1.2 1.9 1.2 3.2 0 4.6-2.8 5.6-5.5 5.9.4.4.8 1.1.8 2.2v3.3c0 .3.2.7.8.6A12 12 0 0 0 12 .5z"/></svg>GitHub</a>
+      <a href="https://discord.gg/Vkcd8dRpQe"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M20.317 4.3698a19.7913 19.7913 0 00-4.8851-1.5152.0741.0741 0 00-.0785.0371c-.211.3753-.4447.8648-.6083 1.2495-1.8447-.2762-3.68-.2762-5.4868 0-.1636-.3933-.4058-.8742-.6177-1.2495a.077.077 0 00-.0785-.037 19.7363 19.7363 0 00-4.8852 1.515.0699.0699 0 00-.0321.0277C.5334 9.0458-.319 13.5799.0992 18.0578a.0824.0824 0 00.0312.0561c2.0528 1.5076 4.0413 2.4228 5.9929 3.0294a.0777.0777 0 00.0842-.0276c.4616-.6304.8731-1.2952 1.226-1.9942a.076.076 0 00-.0416-.1057c-.6528-.2476-1.2743-.5495-1.8722-.8923a.077.077 0 01-.0076-.1277c.1258-.0943.2517-.1923.3718-.2914a.0743.0743 0 01.0776-.0105c3.9278 1.7933 8.18 1.7933 12.0614 0a.0739.0739 0 01.0785.0095c.1202.099.246.1981.3728.2924a.077.077 0 01-.0066.1276 12.2986 12.2986 0 01-1.873.8914.0766.0766 0 00-.0407.1067c.3604.698.7719 1.3628 1.225 1.9932a.076.076 0 00.0842.0286c1.961-.6067 3.9495-1.5219 6.0023-3.0294a.077.077 0 00.0313-.0552c.5004-5.177-.8382-9.6739-3.5485-13.6604a.061.061 0 00-.0312-.0286zM8.02 15.3312c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9555-2.4189 2.157-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.9555 2.4189-2.1569 2.4189zm7.9748 0c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9554-2.4189 2.1569-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.946 2.4189-2.1568 2.4189Z"/></svg>Discord</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+  <div class="hero">
+    <img class="logo" src="icon.png" alt="Mimvox">
+    <h1>Your own voice,<br>on your own computer.</h1>
+    <p class="lead">Drop in recordings you already have, or read a short text aloud. Then type text in any of 70 languages and hear it in your voice. Everything stays on your computer.</p>
+    <div class="chips">
+      <span class="chip">No account</span><span class="chip">No cloud</span><span class="chip">No telemetry</span><span class="chip">Free for personal use</span><a class="chip" href="#commercial">Licence for paid work</a>
+    </div>
+
+    <div class="download" id="download">
+      <a class="btn" id="main-btn" href="https://github.com/tarpetos/mimvox/releases/latest">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>
+        <span id="main-label">Download Mimvox</span>
+      </a>
+      <div class="meta" id="main-meta">Windows, macOS (Apple Silicon) and Linux</div>
+      <div class="support-row">
+        <a class="sbtn sp" href="https://github.com/sponsors/tarpetos"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7z"/></svg>GitHub Sponsors</a>
+        <a class="sbtn pa" href="https://patreon.com/tarpetos"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="14.6" cy="9.6" r="6.6"/><rect x="2.4" y="3" width="3.4" height="18" rx="0.6"/></svg>Patreon</a>
+        <a class="sbtn kf" href="https://ko-fi.com/tarpetos"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M11.351 2.715c-2.7 0-4.986.025-6.83.26C2.078 3.285 0 5.154 0 8.61c0 3.506.182 6.13 1.585 8.493 1.584 2.701 4.233 4.182 7.662 4.182h.83c4.209 0 6.494-2.234 7.637-4a9.5 9.5 0 0 0 1.091-2.338C21.792 14.688 24 12.22 24 9.208v-.415c0-3.247-2.13-5.507-5.792-5.87-1.558-.156-2.65-.208-6.857-.208m0 1.947c4.208 0 5.09.052 6.571.182 2.624.311 4.13 1.584 4.13 4v.39c0 2.156-1.792 3.844-3.87 3.844h-.935l-.156.649c-.208 1.013-.597 1.818-1.039 2.546-.909 1.428-2.545 3.064-5.922 3.064h-.805c-2.571 0-4.831-.883-6.078-3.195-1.09-2-1.298-4.155-1.298-7.506 0-2.181.857-3.402 3.012-3.714 1.533-.233 3.559-.26 6.39-.26m6.547 2.287c-.416 0-.65.234-.65.546v2.935c0 .311.234.545.65.545 1.324 0 2.051-.754 2.051-2s-.727-2.026-2.052-2.026m-10.39.182c-1.818 0-3.013 1.48-3.013 3.142 0 1.533.858 2.857 1.949 3.897.727.701 1.87 1.429 2.649 1.896a1.47 1.47 0 0 0 1.507 0c.78-.467 1.922-1.195 2.623-1.896 1.117-1.039 1.974-2.364 1.974-3.897 0-1.662-1.247-3.142-3.039-3.142-1.065 0-1.792.545-2.338 1.298-.493-.753-1.246-1.298-2.312-1.298"/></svg>Ko-fi</a>
+      </div>
+      <div class="others" id="others">
+        <a data-asset="x64-setup.exe" href="https://github.com/tarpetos/mimvox/releases/latest">Windows<span>setup.exe</span></a>
+        <a data-asset=".dmg" href="https://github.com/tarpetos/mimvox/releases/latest">macOS<span>.dmg, Apple Silicon</span></a>
+        <a data-asset=".AppImage" href="https://github.com/tarpetos/mimvox/releases/latest">Linux<span>.AppImage</span></a>
+        <a data-asset=".deb" href="https://github.com/tarpetos/mimvox/releases/latest">Debian, Ubuntu<span>.deb</span></a>
+      </div>
+      <div class="meta">The app is the first step: on its first start it installs the speech engine and the models you choose (13 to 61 GB).</div>
+    </div>
+
+    <div class="shot"><img src="https://tarpetos.github.io/mimvox/demo.gif" alt="Mimvox: setup, a voice from your recordings or a reading, training, speaking, an audiobook and dubbing in your own voice" width="1100" height="683"></div>
+  </div>
+
+  <section id="guide">
+    <div class="two">
+      <div>
+        <div class="shot video"><a href="https://www.youtube.com/watch?v=0MXfSNpmuOc" aria-label="Play the Mimvox tutorial"><img src="https://tarpetos.github.io/mimvox/tutorial.jpg" alt="Mimvox tutorial: clone your voice on your own computer" width="1280" height="720" loading="lazy"></a></div>
+        <p class="caption">In this video, we'll go through the whole app: setup, recording a voice, training, speaking, audiobooks, dubbing, and designing new voices.</p>
+      </div>
+      <div>
+        <div class="shot video"><a href="https://www.youtube.com/watch?v=xR_IM0XNotM" aria-label="Play the video about the commercial licence"><img src="https://tarpetos.github.io/mimvox/licence-video.jpg" alt="Mimvox commercial licence: earn with your own AI voice" width="1280" height="720" loading="lazy"></a></div>
+        <p class="caption">This video is about earning money with Mimvox: a few ideas, and what the <a href="https://hevlich.com/mimvox/commercial">commercial licence</a> does for you.</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="listen">
+    <h2>Listen</h2>
+    <p class="sub">A short recording of a person, then text they never said, in three languages. No training, made on one RTX 4070. Your own voice gets closer still after training.</p>
+    <div class="listen">
+      <div class="panel take">
+        <button class="play" aria-label="Play English the voice to copy"><svg class="start" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/></svg><svg class="pause" viewBox="0 0 24 24" fill="currentColor"><rect x="6.5" y="5" width="4" height="14" rx="1.2"/><rect x="13.5" y="5" width="4" height="14" rx="1.2"/></svg></button>
+        <h3>English<small>the voice to copy</small></h3>
+        <div class="bar"><span class="pos">0:00</span><div class="track"><div class="fill"></div><div class="knob"></div></div><span class="len">0:00</span></div>
+        <p>Five short CMU ARCTIC sentences joined into one clip: about 13 seconds of speech, the rest is pauses.</p>
+        <audio preload="metadata" src="samples/reference.mp3"></audio>
+      </div>
+      <div class="panel take">
+        <button class="play" aria-label="Play English the clone"><svg class="start" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/></svg><svg class="pause" viewBox="0 0 24 24" fill="currentColor"><rect x="6.5" y="5" width="4" height="14" rx="1.2"/><rect x="13.5" y="5" width="4" height="14" rx="1.2"/></svg></button>
+        <h3>English<small>the clone</small></h3>
+        <div class="bar"><span class="pos">0:00</span><div class="track"><div class="fill"></div><div class="knob"></div></div><span class="len">0:00</span></div>
+        <p>"Hello! This voice was cloned from about twelve seconds of speech, and everything you hear was generated on one home computer, with no cloud at all."</p>
+        <audio preload="metadata" src="samples/sample_en.mp3"></audio>
+      </div>
+      <div class="panel take">
+        <button class="play" aria-label="Play Ukrainian the voice to copy"><svg class="start" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/></svg><svg class="pause" viewBox="0 0 24 24" fill="currentColor"><rect x="6.5" y="5" width="4" height="14" rx="1.2"/><rect x="13.5" y="5" width="4" height="14" rx="1.2"/></svg></button>
+        <h3>Ukrainian<small>the voice to copy</small></h3>
+        <div class="bar"><span class="pos">0:00</span><div class="track"><div class="fill"></div><div class="knob"></div></div><span class="len">0:00</span></div>
+        <p>"Допоміжні мови — це штучні або створені мови для сприяння комунікації між народами, які в іншому випадку мали б труднощі у спілкуванні."</p>
+        <audio preload="metadata" src="samples/reference_uk.mp3"></audio>
+      </div>
+      <div class="panel take">
+        <button class="play" aria-label="Play Ukrainian the clone"><svg class="start" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/></svg><svg class="pause" viewBox="0 0 24 24" fill="currentColor"><rect x="6.5" y="5" width="4" height="14" rx="1.2"/><rect x="13.5" y="5" width="4" height="14" rx="1.2"/></svg></button>
+        <h3>Ukrainian<small>the clone</small></h3>
+        <div class="bar"><span class="pos">0:00</span><div class="track"><div class="fill"></div><div class="knob"></div></div><span class="len">0:00</span></div>
+        <p>"Привіт! Цей голос клоновано з кількох секунд мовлення. Усе, що ви чуєте, згенеровано на звичайному домашньому комп'ютері, без жодної хмари."</p>
+        <audio preload="metadata" src="samples/sample_uk.mp3"></audio>
+      </div>
+      <div class="panel take">
+        <button class="play" aria-label="Play German the voice to copy"><svg class="start" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/></svg><svg class="pause" viewBox="0 0 24 24" fill="currentColor"><rect x="6.5" y="5" width="4" height="14" rx="1.2"/><rect x="13.5" y="5" width="4" height="14" rx="1.2"/></svg></button>
+        <h3>German<small>the voice to copy</small></h3>
+        <div class="bar"><span class="pos">0:00</span><div class="track"><div class="fill"></div><div class="knob"></div></div><span class="len">0:00</span></div>
+        <p>"Sportler können der Meinung sein, ein Produkt zu bevorzugen, auch wenn es keine wirklichen Vorteile bietet."</p>
+        <audio preload="metadata" src="samples/reference_de.mp3"></audio>
+      </div>
+      <div class="panel take">
+        <button class="play" aria-label="Play German the clone"><svg class="start" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/></svg><svg class="pause" viewBox="0 0 24 24" fill="currentColor"><rect x="6.5" y="5" width="4" height="14" rx="1.2"/><rect x="13.5" y="5" width="4" height="14" rx="1.2"/></svg></button>
+        <h3>German<small>the clone</small></h3>
+        <div class="bar"><span class="pos">0:00</span><div class="track"><div class="fill"></div><div class="knob"></div></div><span class="len">0:00</span></div>
+        <p>"Hallo! Diese Stimme wurde aus wenigen Sekunden Sprache geklont, und alles, was Sie hören, wurde auf einem ganz normalen Computer erzeugt."</p>
+        <audio preload="metadata" src="samples/sample_de.mp3"></audio>
+      </div>
+    </div>
+    <p class="note">CMU ARCTIC recordings: Copyright (c) 2003 Carnegie Mellon University, <a href="https://github.com/tarpetos/mimvox/blob/master/docs/samples/CMU_ARCTIC_COPYING.txt">licence</a>. The English reference joins five of them with short pauses. The Ukrainian and German references are from <a href="https://huggingface.co/datasets/google/fleurs">FLEURS</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, with only their loudness changed.</p>
+  </section>
+
+  <section id="features">
+    <h2>What it does</h2>
+    <p class="sub">One app for your voice: make it, train it, and use it for speech, books and videos.</p>
+    <div class="features">
+      <div class="panel"><div class="ico">◉</div><h3>A voice from what you have</h3><p>Drop a voice memo, a podcast or a video of one person. The voice speaks at once; with three minutes or more it can be trained.</p></div>
+      <div class="panel"><div class="ico">✎</div><h3>Or read a short text</h3><p>Quick (1 minute), Standard (6-7 minutes) or Pro (15-20 minutes), with texts for 67 languages and a check of every take.</p></div>
+      <div class="panel"><div class="ico">▶</div><h3>Speak any text</h3><p>70 languages. Long text plays as soon as the first sentence is ready. Marks like [laugh], [whisper] or [slow] change how it is read.</p></div>
+      <div class="panel"><div class="ico">❏</div><h3>Audiobooks</h3><p>EPUB, DOCX, PDF, FB2, TXT and more, one file per chapter or one M4B. Up to three voices: narrator, men and women.</p></div>
+      <div class="panel"><div class="ico">◧</div><h3>Dub a video</h3><p>Edit translates and dubs a video in your voice, keeps the music and sound effects under it, and copies the picture as it is.</p></div>
+      <div class="panel"><div class="ico">⇄</div><h3>Local API and MCP</h3><p>An OpenAI-compatible speech endpoint on your computer, and an MCP server so AI assistants can speak in your voice.</p></div>
+    </div>
+  </section>
+
+  <section id="commercial">
+    <h2>Sell what you make</h2>
+    <p class="sub">Mimvox is free for personal use and stays free. A commercial licence lets you use it for paid work: audiobooks, monetised videos, work for clients.</p>
+    <div class="features">
+      <div class="panel"><div class="ico">①</div><h3>Pay once</h3><p>One payment, no subscription, no expiry. No share of your income, no limit on how much you make.</p></div>
+      <div class="panel"><div class="ico">⇄</div><h3>One computer at a time</h3><p>A licence for one person. Load the file on another computer to move it, as often as you like. After the first time it works offline.</p></div>
+      <div class="panel"><div class="ico">◉</div><h3>Your number in the sound</h3><p>The speech you make in Commercial mode carries your licence number, as evidence that it was made under your licence.</p></div>
+    </div>
+    <p class="note">The one voice model that speaks all 70 languages does not work in Commercial mode. Four others do; you can try them for free in Personal mode before you buy.</p>
+    <div class="download" style="margin-top: 22px"><a class="btn" href="https://hevlich.com/mimvox/commercial">Commercial licence: price and terms</a></div>
+  </section>
+
+  <section id="requirements">
+    <h2>Requirements</h2>
+    <p class="sub">Speech, training and dubbing run on the graphics card when there is a supported one. Without one they run on the processor: it works, several times slower.</p>
+    <div class="panel">
+      <table>
+        <tr><th>System</th><th>NVIDIA</th><th>AMD (RX 6000 and newer)</th><th>Intel (Arc, Core Ultra; not tested on Linux)</th><th>CPU</th></tr>
+        <tr><td><b>Windows</b> x64</td><td class="yes">Yes (CUDA)</td><td class="yes">Yes (ROCm)</td><td class="yes">Yes (XPU)</td><td class="slow">Yes, slow</td></tr>
+        <tr><td><b>Linux</b> x64</td><td class="yes">Yes (CUDA)</td><td class="yes">Yes (ROCm)</td><td class="yes">Yes (XPU)</td><td class="slow">Yes, slow</td></tr>
+      </table>
+    </div>
+    <div class="panel" style="margin-top: 16px">
+      <table>
+        <tr><th>System</th><th>Apple Silicon (M1 and later)</th><th>Intel</th></tr>
+        <tr><td><b>macOS</b></td><td class="yes">Yes (MPS)</td><td class="no">No</td></tr>
+      </table>
+    </div>
+    <div class="reqs">
+      <div class="panel"><b>8 GB</b><span>of video memory recommended; 12 GB runs every model.</span></div>
+      <div class="panel"><b>13 to 61 GB</b><span>of disk for the speech engine and the models you choose, downloaded once. With an AMD card on Linux, 22 to 79 GB.</span></div>
+      <div class="panel"><b>Any microphone</b><span>A headset or a desk microphone 15-20 cm away. Or no microphone: use recordings you have.</span></div>
+    </div>
+    <p class="note">AMD on Windows and Intel graphics cards are new in 0.11.0. Intel Macs are not supported. What each model takes: <a href="https://github.com/tarpetos/mimvox#platforms-and-hardware">Platforms and hardware</a>.</p>
+  </section>
+
+  <section id="safety">
+    <h2>Safe download</h2>
+    <p class="sub">Mimvox is downloaded only from this page and from <a href="https://github.com/tarpetos/mimvox/releases">GitHub Releases</a>. Every release lists the SHA-256 checksum of each file in <code>SHA256SUMS.txt</code>; compare it with your download. Updates from inside the app check a signature before they install.</p>
+    <div class="two">
+      <div class="panel">
+        <b>Windows</b> (PowerShell, in the download folder)
+        <pre><code>Get-FileHash .\mimvox_*_x64-setup.exe</code></pre>
+        <b style="display:block;margin-top:14px">macOS</b>
+        <pre><code>shasum -a 256 Mimvox_*.dmg</code></pre>
+      </div>
+      <div class="panel">
+        <b>Linux</b> (with SHA256SUMS.txt in the same folder)
+        <pre><code>sha256sum --ignore-missing -c SHA256SUMS.txt</code></pre>
+        <p class="os">The number printed on Windows and macOS must equal the line for that file in SHA256SUMS.txt; on Linux the command prints OK.</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="consent">
+    <div class="panel warn-box">
+      <h3>Clone only your own voice, or a voice whose owner has agreed</h3>
+      <ul>
+        <li>Record only yourself, or a person who has clearly agreed to being cloned and to how you will use the result.</li>
+        <li>Never use generated speech to pretend to be someone else, to trick, harass or mislead people, or to get past voice checks.</li>
+        <li>Free for personal, non-commercial use. Paid work needs a <a href="https://hevlich.com/mimvox/commercial">commercial licence</a> and a voice model that allows it.</li>
+        <li>Follow the law where you live. Full text: <a href="https://github.com/tarpetos/mimvox/blob/master/DISCLAIMER.md">DISCLAIMER.md</a>.</li>
+      </ul>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <div class="links">
+      <a href="https://github.com/tarpetos/mimvox">GitHub</a>
+      <a href="https://github.com/tarpetos/mimvox/blob/master/docs/usage.md">How to use it</a>
+      <a href="https://github.com/tarpetos/mimvox/releases">All releases</a>
+      <a href="https://github.com/tarpetos/mimvox/discussions">Questions and ideas</a>
+      <a href="https://discord.gg/Vkcd8dRpQe">Discord</a>
+      <a href="https://github.com/tarpetos/mimvox/issues">Report a bug</a>
+      <a href="https://github.com/tarpetos/mimvox/blob/master/LICENSE.md">Licence</a>
+      <a href="https://hevlich.com/mimvox/commercial">Commercial licence</a>
+    </div>
+    <div class="support">
+      <a class="pill sp" href="https://github.com/sponsors/tarpetos">♥ GitHub Sponsors</a>
+      <a class="pill pa" href="https://patreon.com/tarpetos">Patreon</a>
+      <a class="pill kf" href="https://ko-fi.com/tarpetos">Ko-fi</a>
+    </div>
+  </div>
+</footer>
+
+<script>
+(() => {
+  // The player loads from YouTube only once it is clicked.
+  for (const link of document.querySelectorAll(".video a")) {
+    link.addEventListener("click", (e) => {
+      if (e.ctrlKey || e.metaKey || e.shiftKey || e.button !== 0) return;
+      e.preventDefault();
+      const frame = document.createElement("iframe");
+      frame.src = `https://www.youtube-nocookie.com/embed/${new URL(link.href).searchParams.get("v")}?autoplay=1`;
+      frame.title = link.querySelector("img").alt;
+      frame.allow = "autoplay; encrypted-media; picture-in-picture; fullscreen";
+      frame.allowFullscreen = true;
+      link.replaceWith(frame);
+    });
+  }
+})();
+</script>
+
+<script>
+(() => {
+  const time = (t) => (isFinite(t) ? `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, "0")}` : "0:00");
+  const takes = [...document.querySelectorAll(".take")];
+  for (const take of takes) {
+    const audio = take.querySelector("audio");
+    const track = take.querySelector(".track");
+    const show = () => {
+      const pct = audio.duration ? (audio.currentTime / audio.duration) * 100 : 0;
+      take.querySelector(".fill").style.width = `${pct}%`;
+      take.querySelector(".knob").style.left = `${pct}%`;
+      take.querySelector(".pos").textContent = time(audio.currentTime);
+    };
+    audio.addEventListener("loadedmetadata", () => (take.querySelector(".len").textContent = time(audio.duration)));
+    audio.addEventListener("timeupdate", show);
+    audio.addEventListener("play", () => {
+      for (const other of takes) if (other !== take) other.querySelector("audio").pause();
+      take.classList.add("on");
+    });
+    audio.addEventListener("pause", () => take.classList.remove("on"));
+    audio.addEventListener("ended", () => { audio.currentTime = 0; show(); });
+    take.querySelector(".play").addEventListener("click", () => (audio.paused ? audio.play() : audio.pause()));
+    const seek = (e) => {
+      const r = track.getBoundingClientRect();
+      if (audio.duration) audio.currentTime = Math.min(Math.max((e.clientX - r.left) / r.width, 0), 1) * audio.duration;
+      show();
+    };
+    track.addEventListener("pointerdown", (e) => {
+      track.setPointerCapture(e.pointerId);
+      seek(e);
+      track.onpointermove = seek;
+    });
+    track.addEventListener("pointerup", () => (track.onpointermove = null));
+  }
+})();
+</script>
+<script>
+(() => {
+  const ua = navigator.userAgent;
+  const os = /Windows/.test(ua) ? "windows" : /Mac OS X|Macintosh/.test(ua) ? "mac" : /Linux|X11/.test(ua) && !/Android/.test(ua) ? "linux" : null;
+  const wanted = { windows: ["x64-setup.exe", "Download for Windows"], mac: [".dmg", "Download for macOS"], linux: [".AppImage", "Download for Linux"] }[os];
+  if (wanted) document.getElementById("main-label").textContent = wanted[1];
+  const mb = (n) => `${Math.round(n / 1048576)} MB`;
+  fetch("https://api.github.com/repos/tarpetos/mimvox/releases/latest")
+    .then((r) => (r.ok ? r.json() : Promise.reject()))
+    .then((rel) => {
+      const find = (end) => rel.assets.find((a) => a.name.endsWith(end));
+      for (const a of document.querySelectorAll("#others a")) {
+        const asset = find(a.dataset.asset);
+        if (asset) a.href = asset.browser_download_url;
+      }
+      const main = wanted && find(wanted[0]);
+      if (main) {
+        document.getElementById("main-btn").href = main.browser_download_url;
+        const mac = os === "mac" ? " · Apple Silicon" : "";
+        document.getElementById("main-meta").textContent = `${rel.tag_name} · ${mb(main.size)}${mac} · other systems below`;
+      } else {
+        document.getElementById("main-meta").textContent = `${rel.tag_name} for Windows, macOS (Apple Silicon) and Linux`;
+      }
+    })
+    .catch(() => {});
+})();
+</script>
+</body>
+</html>

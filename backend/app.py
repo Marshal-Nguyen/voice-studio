@@ -1,0 +1,371 @@
+"""FastAPI application factory, middleware, and lifecycle events."""
+
+import asyncio
+import logging
+import os
+import subprocess
+import sys
+from contextlib import asynccontextmanager
+from pathlib import Path
+
+from .utils.platform_detect import hsa_gfx_override, rocminfo_gpu_archs
+from .utils.redact import install_log_redaction
+
+
+class ColoredFormatter(logging.Formatter):
+    """Custom formatter to add colors matching uvicorn's style."""
+
+    COLORS = {
+        "DEBUG": "\033[36m",  # Cyan
+        "INFO": "\033[32m",  # Green
+        "WARNING": "\033[33m",  # Yellow
+        "ERROR": "\033[31m",  # Red
+        "CRITICAL": "\033[35m",  # Magenta
+    }
+    RESET = "\033[0m"
+
+    def format(self, record):
+        log_color = self.COLORS.get(record.levelname, self.RESET)
+        record.levelname = f"{log_color}{record.levelname}{self.RESET}"
+        return super().format(record)
+
+
+# Configure logging to match uvicorn's format with colors
+handler = logging.StreamHandler(sys.stderr)
+handler.setFormatter(ColoredFormatter("%(levelname)s:     %(message)s"))
+logging.basicConfig(
+    level=logging.INFO,
+    handlers=[handler],
+)
+install_log_redaction()
+
+logger = logging.getLogger(__name__)
+
+# An empty HSA_OVERRIDE_GFX_VERSION poisons the ROCm HSA runtime. It is
+# treated as "force-empty" and no GPU is detected, even natively supported
+# ones (e.g. gfx1201 / RX 9070 on ROCm 7.2). docker-compose can't
+# conditionally omit an env var, so we clean it up here before torch loads.
+if not os.environ.get("HSA_OVERRIDE_GFX_VERSION"):
+    os.environ.pop("HSA_OVERRIDE_GFX_VERSION", None)
+
+# AMD GPU environment variables must be set before torch import.
+# Only RDNA 2 parts without their own kernels need HSA_OVERRIDE_GFX_VERSION;
+# see hsa_gfx_override for when it would break another GPU instead.
+if not os.environ.get("HSA_OVERRIDE_GFX_VERSION") and Path("/dev/kfd").exists():
+    try:
+        result = subprocess.run(
+            ["rocminfo"],
+            capture_output=True,
+            text=True,
+            timeout=5,
+        )
+        if result.returncode == 0:
+            gfx_versions = rocminfo_gpu_archs(result.stdout)
+            if gfx_versions:
+                override = hsa_gfx_override(gfx_versions)
+                if override:
+                    os.environ["HSA_OVERRIDE_GFX_VERSION"] = override
+                    logger.info(
+                        "AMD GPU detected, setting HSA_OVERRIDE_GFX_VERSION=%s for compatibility. All GPUs: %s",
+                        override,
+                        ", ".join(gfx_versions),
+                    )
+                else:
+                    logger.info(
+                        "AMD GPU detected, not setting HSA_OVERRIDE_GFX_VERSION. All GPUs: %s",
+                        ", ".join(gfx_versions),
+                    )
+    except (FileNotFoundError, subprocess.TimeoutExpired, Exception) as e:
+        logger.info(
+            "Could not detect AMD GPU via rocminfo, skipping automatic HSA_OVERRIDE_GFX_VERSION configuration: %s",
+            e,
+        )
+if not os.environ.get("MIOPEN_LOG_LEVEL"):
+    os.environ["MIOPEN_LOG_LEVEL"] = "4"
+
+try:
+    import torch
+except ImportError:
+    torch = None  # type: ignore[assignment]
+from fastapi import FastAPI
+
+from . import __version__, config, database
+from .services import tts, transcribe, llm
+from .database import get_db
+from .utils.platform_detect import get_backend_type
+from .utils.progress import get_progress_manager
+from .utils.request_guard import configure_request_security
+from .utils.upload import BodyLimitMiddleware
+
+# Re-exported for backwards compatibility with callers importing it from here.
+from .utils.http import safe_content_disposition as safe_content_disposition
+from .services.task_queue import create_background_task, init_queue
+from .routes import register_routers
+
+
+def create_app() -> FastAPI:
+    """Create and configure the FastAPI application."""
+    from .mcp_server.server import build_mcp_server, compose_lifespan
+    from .mcp_server.context import ClientIdMiddleware
+
+    # Build the MCP app up-front so we can wire its lifespan into FastAPI's —
+    # FastMCP's Streamable HTTP transport only works if its session manager
+    # runs inside the parent ASGI lifespan.
+    mcp = build_mcp_server()
+    mcp_app = mcp.http_app(path="/", transport="http")
+
+    @asynccontextmanager
+    async def voicebox_lifespan(app: FastAPI):
+        await _run_startup(app)
+        try:
+            yield
+        finally:
+            # Paired with _run_startup via try/finally: runs whether or
+            # not the nested MCP lifespan entered cleanly, so a partial
+            # startup still unloads whatever models were loaded.
+            await _run_shutdown()
+
+    # compose_lifespan enters factories in order (voicebox startup →
+    # MCP startup) and exits in LIFO (MCP teardown first → models
+    # unload last). That ordering matters on shutdown: FastMCP's
+    # __aexit__ cancels in-flight session tasks, and we want that to
+    # happen *before* _run_shutdown yanks the TTS / Whisper / LLM
+    # models out from under any MCP request that was still generating.
+    lifespan = compose_lifespan(voicebox_lifespan, mcp_app.router.lifespan_context)
+
+    application = FastAPI(
+        title="voicebox API",
+        description="Production-quality Qwen3-TTS voice cloning API",
+        version=__version__,
+        lifespan=lifespan,
+    )
+
+    application.add_middleware(BodyLimitMiddleware, paths=frozenset({"/transcribe", "/captures", "/profiles/import", "/history/import"}))
+    application.add_middleware(ClientIdMiddleware)
+    configure_request_security(application)
+    register_routers(application)
+    application.mount("/mcp", mcp_app)
+    logger.info("MCP: mounted at /mcp")
+    _mount_frontend(application)
+
+    return application
+
+
+def _mount_frontend(application: FastAPI, frontend_dir: Path | None = None) -> None:
+    """Serve the built web frontend when present (Docker / web deployment).
+
+    The Dockerfile copies the Vite build output to ``/app/frontend/``.  When
+    that directory exists we mount static assets and add a catch-all route so
+    the React SPA handles client-side routing.  In dev or API-only mode the
+    directory is absent and this function is a no-op.
+    """
+    frontend_dir = (frontend_dir or Path(__file__).resolve().parent.parent / "frontend").resolve()
+    if not frontend_dir.is_dir():
+        return
+
+    from fastapi import HTTPException, Request
+    from fastapi.staticfiles import StaticFiles
+    from fastapi.responses import FileResponse
+
+    # Mount hashed assets (JS, CSS, images) that Vite places under /assets
+    assets_dir = frontend_dir / "assets"
+    if assets_dir.is_dir():
+        application.mount(
+            "/assets",
+            StaticFiles(directory=str(assets_dir)),
+            name="frontend-assets",
+        )
+
+    # SPA catch-all: serve files if they exist, otherwise index.html for
+    # client-side routes like /voices, /stories, /models, etc.
+    @application.get("/{full_path:path}")
+    async def serve_spa(full_path: str, request: Request):
+        file_path = (frontend_dir / full_path).resolve()
+        # Guard against path traversal — only serve files inside frontend_dir
+        if full_path and file_path.is_file() and file_path.is_relative_to(frontend_dir):
+            return FileResponse(file_path)
+        # Only a browser opening a page asks for HTML. An API client calling a
+        # path that isn't a route gets a 404, not the app's HTML with a 200.
+        if "text/html" not in request.headers.get("accept", ""):
+            raise HTTPException(status_code=404, detail="Not Found")
+        return FileResponse(frontend_dir / "index.html", media_type="text/html")
+
+    logger.info("Frontend: serving SPA from %s", frontend_dir)
+
+
+def _get_gpu_status() -> str:
+    """Return a human-readable string describing GPU availability."""
+    backend_type = get_backend_type()
+    if torch is not None and torch.cuda.is_available():
+        from .backends.base import check_cuda_compatibility
+
+        device_name = torch.cuda.get_device_name(0)
+        compatible, _warning = check_cuda_compatibility()
+        is_rocm = hasattr(torch.version, "hip") and torch.version.hip is not None
+        if is_rocm:
+            label = f"ROCm ({device_name})"
+        else:
+            label = f"CUDA ({device_name})"
+        if not compatible:
+            label += " [UNSUPPORTED - see logs]"
+        return label
+    elif torch is not None and hasattr(torch.backends, "mps") and torch.backends.mps.is_available():
+        return "MPS (Apple Silicon)"
+    elif backend_type == "mlx":
+        return "Metal (Apple Silicon via MLX)"
+
+    # Intel XPU (Arc / Data Center)
+    from .utils.platform_detect import xpu_available
+
+    if xpu_available() and torch is not None:
+        try:
+            xpu_name = torch.xpu.get_device_name(0)
+        except Exception:
+            xpu_name = "Intel GPU"
+        return f"XPU ({xpu_name})"
+
+    return "None (CPU only)"
+
+
+async def _run_startup(application: FastAPI) -> None:
+    """Database init, warnings, model-cache prep. Runs on lifespan entry."""
+    import platform
+    import sys
+
+    logger.info("Voicebox v%s starting up", __version__)
+    logger.info(
+        "Python %s on %s %s (%s)",
+        sys.version.split()[0],
+        platform.system(),
+        platform.release(),
+        platform.machine(),
+    )
+
+    database.init_db()
+
+    from .database.session import _db_path
+
+    logger.info("Database: %s", _db_path)
+    logger.info("Data directory: %s", config.get_data_dir())
+
+    init_queue()
+
+    from .services.dub import jobs as dub_jobs, pipeline as dub_pipeline  # noqa: F401
+
+    dub_jobs.init()
+
+    # Mark stale "generating" records as failed -- leftovers from a killed process
+    from sqlalchemy import text as sa_text
+
+    db = next(get_db())
+    try:
+        result = db.execute(
+            sa_text(
+                "UPDATE generations SET status = 'failed', "
+                "error = 'Server was shut down during generation' "
+                "WHERE status IN ('generating', 'loading_model')"
+            )
+        )
+        if result.rowcount > 0:
+            logger.info("Marked %d stale generation(s) as failed", result.rowcount)
+
+        from .database import VoiceProfile as DBVoiceProfile, Generation as DBGeneration
+
+        profile_count = db.query(DBVoiceProfile).count()
+        generation_count = db.query(DBGeneration).count()
+        logger.info("Profiles: %d, Generations: %d", profile_count, generation_count)
+
+        db.commit()
+    except Exception as e:
+        db.rollback()
+        logger.warning("Could not clean up stale generations: %s", e)
+    finally:
+        db.close()
+
+    # Seed the LLM backend dispatch from the persisted capture settings so
+    # the very first refinement / personality call after startup honours a
+    # user-configured custom OpenAI-compatible endpoint without needing a
+    # settings-write to flip the module state first.
+    db = next(get_db())
+    try:
+        from .services.settings import bootstrap_llm_backend_config
+
+        bootstrap_llm_backend_config(db)
+    except Exception as e:
+        logger.warning("Could not bootstrap custom LLM config: %s", e)
+    finally:
+        db.close()
+
+    from .utils.gpu_runtime_guard import guard_rocm_runtime
+
+    await asyncio.to_thread(guard_rocm_runtime)
+
+    backend_type = get_backend_type()
+    logger.info("Backend: %s", backend_type.upper())
+    logger.info("GPU: %s", _get_gpu_status())
+
+    from .backends.base import check_cuda_compatibility
+
+    _compatible, _cuda_warning = check_cuda_compatibility()
+    if not _compatible:
+        logger.warning("GPU COMPATIBILITY: %s", _cuda_warning)
+
+    from .services import accelerator
+    from .services import settings as settings_service
+
+    db = next(get_db())
+    try:
+        accelerator.set_settings_preference(settings_service.get_generation_settings(db).device_preference)
+    except Exception as e:
+        logger.warning("Could not read device preference: %s", e)
+    finally:
+        db.close()
+    accelerator.start_background_self_test()
+
+    from .services.cuda import check_and_update_cuda_binary
+    from .services.rocm import check_and_update_rocm_binary
+
+    create_background_task(check_and_update_cuda_binary())
+    create_background_task(check_and_update_rocm_binary())
+
+    try:
+        progress_manager = get_progress_manager()
+        progress_manager._set_main_loop(asyncio.get_running_loop())
+    except Exception as e:
+        logger.warning("Could not initialize progress manager event loop: %s", e)
+
+    try:
+        from huggingface_hub import constants as hf_constants
+
+        cache_dir = Path(hf_constants.HF_HUB_CACHE)
+        cache_dir.mkdir(parents=True, exist_ok=True)
+        logger.info("Model cache: %s", cache_dir)
+    except Exception as e:
+        logger.warning("Could not create HuggingFace cache directory: %s", e)
+
+    logger.info("Ready")
+    pending_watchdog = getattr(application.state, "pending_watchdog", None)
+    if pending_watchdog is not None:
+        from .server import _start_parent_watchdog
+
+        _start_parent_watchdog(*pending_watchdog)
+
+
+async def _run_shutdown() -> None:
+    """Unload models on lifespan exit."""
+    logger.info("Voicebox server shutting down...")
+    try:
+        tts.unload_tts_model()
+    except Exception:
+        logger.exception("Failed to unload TTS model")
+    try:
+        transcribe.unload_whisper_model()
+    except Exception:
+        logger.exception("Failed to unload Whisper model")
+    try:
+        llm.unload_llm_model()
+    except Exception:
+        logger.exception("Failed to unload LLM model")
+
+
+app = create_app()

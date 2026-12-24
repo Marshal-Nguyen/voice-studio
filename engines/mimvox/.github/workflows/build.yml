@@ -1,0 +1,278 @@
+name: Build installers
+
+on:
+  # Only for a release (a version tag on master) or when started by hand: never on every push or pull request.
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: "0"
+  # GitHub's standard runners have 4 cores (3 on Apple Silicon); the scripts default to 6 jobs.
+  CARGO_BUILD_JOBS: "4"
+
+jobs:
+  build:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Windows x64
+            os: windows-latest
+            kind: windows
+          # 22.04 (glibc 2.35) so the AppImage also runs on older distributions.
+          - name: Linux x64
+            os: ubuntu-22.04
+            kind: linux
+          - name: macOS Apple Silicon
+            os: macos-latest
+            kind: macos
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.kind == 'macos' && 'aarch64-apple-darwin' || '' }}
+
+      - name: Rust cache
+        uses: Swatinem/rust-cache@v2
+        with:
+          key: ${{ matrix.os }}
+
+      - name: uv
+        uses: astral-sh/setup-uv@v10.3.3
+
+      - name: Linux build dependencies
+        if: matrix.kind == 'linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends build-essential pkg-config libasound2-dev libxkbcommon-dev \
+            libwayland-dev libx11-dev libxcursor-dev libxi-dev libxrandr-dev libvulkan-dev file
+
+      - name: Signing key
+        shell: bash
+        env:
+          KEY: ${{ secrets.CARGO_PACKAGER_SIGN_PRIVATE_KEY }}
+          PASSWORD: ${{ secrets.CARGO_PACKAGER_SIGN_PRIVATE_KEY_PASSWORD }}
+        run: |
+          if [ -n "$KEY" ]; then
+            echo "CARGO_PACKAGER_SIGN_PRIVATE_KEY=$KEY" >> "$GITHUB_ENV"
+            echo "CARGO_PACKAGER_SIGN_PRIVATE_KEY_PASSWORD=$PASSWORD" >> "$GITHUB_ENV"
+          else
+            echo "No signing key: the installers are not signed for updates."
+          fi
+
+      - name: Build (Windows)
+        if: matrix.kind == 'windows'
+        shell: pwsh
+        run: ./scripts/build/build-win.ps1 -Format setup
+
+      - name: Build (Linux)
+        if: matrix.kind == 'linux'
+        run: ./scripts/build/build-linux.sh
+
+      - name: Build (macOS)
+        if: matrix.kind == 'macos'
+        run: ./scripts/build/build-mac.sh --formats app,dmg
+
+      - name: Upload installers
+        uses: actions/upload-artifact@v7
+        with:
+          name: installers-${{ matrix.os }}
+          if-no-files-found: error
+          path: |
+            dist/*.exe
+            dist/*.msi
+            dist/*.AppImage
+            dist/*.deb
+            dist/*.dmg
+            dist/*.app.tar.gz
+            dist/*.sig
+
+  deb:
+    name: Updates of the .deb (${{ matrix.image }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        image: ["ubuntu:22.04", "ubuntu:24.04", "ubuntu:26.04", "debian:12", "debian:13"]
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Update from a package source
+        run: docker run --rm -v "$PWD:/repo:ro" ${{ matrix.image }} bash /repo/scripts/build/deb/test.sh
+
+  release:
+    name: Publish release
+    needs: [build, deb]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: write
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Check the tag matches the app version
+        run: |
+          tag="${GITHUB_REF_NAME#v}"
+          version="$(sed -n 's/^version *= *"\(.*\)"/\1/p' crates/desktop/Cargo.toml | head -n1)"
+          if [ "$tag" != "$version" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match crates/desktop/Cargo.toml version $version"
+            exit 1
+          fi
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: installers-*
+          path: out
+          merge-multiple: true
+
+      - name: Release notes, update manifest and checksums
+        run: |
+          awk -v v="## $VERSION" '$0 == v {on = 1; next} on && /^## / {exit} on {print}' CHANGELOG.md > notes.md
+          if [ ! -s notes.md ]; then echo "See CHANGELOG.md." > notes.md; fi
+          link() {
+            f="$(cd out && ls $2 2>/dev/null | head -n1)"
+            if [ -n "$f" ]; then echo "[$1](https://github.com/${GITHUB_REPOSITORY}/releases/download/${GITHUB_REF_NAME}/$f)"; else echo "-"; fi
+          }
+          {
+            echo "## Downloads"
+            echo
+            echo "| Windows | Linux | macOS |"
+            echo "| :---: | :---: | :---: |"
+            echo "| $(link setup.exe '*_x64-setup.exe') | $(link .AppImage '*_x86_64.AppImage') · $(link .deb '*_amd64.deb') | $(link .dmg '*_aarch64.dmg') |"
+            echo "| x64 | x64; .deb for Debian and Ubuntu | Apple Silicon |"
+            echo
+            echo "## What's new"
+            echo
+            # GitHub shows every line end as a break, so each entry goes on one line.
+            awk '/^ +/ && !/^ +\* / {sub(/^ +/, " "); printf "%s", $0; next} {printf "%s%s", (NR > 1 ? "\n" : ""), $0} END {print ""}' notes.md
+          } > release.md
+          cd out
+          if [ -f Mimvox.app.tar.gz ]; then
+            mv Mimvox.app.tar.gz "Mimvox_${VERSION}_aarch64.app.tar.gz"
+            mv Mimvox.app.tar.gz.sig "Mimvox_${VERSION}_aarch64.app.tar.gz.sig"
+          fi
+          base="https://github.com/${GITHUB_REPOSITORY}/releases/download/${GITHUB_REF_NAME}"
+          # One manifest entry: <os>-<arch>, a file
+          # pattern and the updater's format for it.
+          entry() {
+            f="$(ls $2 2>/dev/null | head -n1)"
+            if [ -z "$f" ] || [ ! -f "$f.sig" ]; then
+              echo "::warning::No signed $2: $1 gets no automatic update."
+              return
+            fi
+            jq -n --arg k "$1" --arg url "$base/$f" --arg sig "$(cat "$f.sig")" --arg fmt "$3" \
+              '{($k): {url: $url, signature: $sig, format: $fmt}}'
+          }
+          {
+            entry windows-x86_64 '*_x64-setup.exe' nsis   # an Inno Setup .exe: the updater runs it with its args
+            entry linux-x86_64 '*_x86_64.AppImage' appimage
+            entry macos-aarch64 '*_aarch64.app.tar.gz' app
+          } | jq -s 'add // {}' > ../platforms.json
+          jq -n --arg v "$VERSION" --arg d "$(date -u +%Y-%m-%dT%H:%M:%SZ)" --rawfile n ../notes.md \
+            --slurpfile p ../platforms.json '{version: $v, notes: $n, pub_date: $d, platforms: $p[0]}' > latest.json
+          # The updater reads each signature from latest.json, so the .sig files are not published.
+          rm -f ./*.sig
+          sha256sum -- * > SHA256SUMS.txt
+          jq . latest.json
+          ls -l
+
+      # Every installed .deb reads these files from the latest release: without them apt shows an error to its users.
+      - name: Package source for apt
+        if: hashFiles('scripts/build/deb/mimvox-apt.asc') != ''
+        env:
+          KEY: ${{ secrets.APT_SIGNING_KEY }}
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq dpkg-dev gnupg
+          GNUPGHOME="$(mktemp -d)"
+          export GNUPGHOME
+          gpg --batch --import <<< "$KEY"
+          id="$(gpg --list-secret-keys --with-colons | awk -F: '$1 == "fpr" {print $10; exit}')"
+          mkdir apt
+          cp out/*_amd64.deb apt/
+          scripts/build/deb/index.sh apt "$id"
+          public="$(mktemp -d)"
+          gpg --homedir "$public" --batch --import scripts/build/deb/mimvox-apt.asc
+          gpg --homedir "$public" --verify apt/InRelease
+          mv apt/InRelease apt/Packages out/
+          cd out
+          sha256sum InRelease Packages >> SHA256SUMS.txt
+
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" out/* --clobber
+          else
+            # A full release, not a pre-release: the updater reads releases/latest, which skips pre-releases.
+            gh release create "$GITHUB_REF_NAME" out/* --latest --title "$GITHUB_REF_NAME" --notes-file release.md
+          fi
+          # The README's release badge is drawn by the project page workflow.
+          gh workflow run pages.yml --ref master
+
+      - name: apt finds the release
+        if: hashFiles('scripts/build/deb/mimvox-apt.asc') != ''
+        run: |
+          sudo apt-get install -y -qq ./out/*_amd64.deb
+          for _ in 1 2 3 4 5 6; do
+            if sudo apt-get update -o Dir::Etc::SourceList=/etc/apt/sources.list.d/mimvox.sources \
+                -o Dir::Etc::SourceParts=/dev/null -o APT::Get::List-Cleanup=0 -o APT::Update::Error-Mode=any &&
+              apt-cache madison mimvox | tr -s ' ' | grep -F "| $VERSION | https://github.com/"; then
+              cd "$(mktemp -d)" && apt-get download mimvox && exit 0
+            fi
+            sleep 20
+          done
+          echo "::error::apt does not find Mimvox $VERSION in the latest release."
+          exit 1
+
+  docker:
+    name: Publish Docker image
+    needs: release
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      packages: write
+    env:
+      IMAGE: ghcr.io/${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Build
+        run: |
+          docker build -f docker/Dockerfile -t "$IMAGE:${GITHUB_REF_NAME#v}" -t "$IMAGE:latest" \
+            --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" \
+            --label "org.opencontainers.image.version=${GITHUB_REF_NAME#v}" .
+
+      - name: Run
+        run: |
+          docker run --rm "$IMAGE:latest" mimvox-server --version
+          docker run --rm "$IMAGE:latest" mimvox-mcp --version
+          docker run --rm "$IMAGE:latest" python3 /usr/local/lib/mimvox/tools/setup/setup.py --help > /dev/null
+          docker compose -f docker/compose.yaml config --quiet
+
+      - name: Push
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker push "$IMAGE:${GITHUB_REF_NAME#v}"
+          docker push "$IMAGE:latest"

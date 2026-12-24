@@ -1,0 +1,11 @@
+[package]
+name = "mimvox-storekit"
+version = "0.0.0"
+edition = "2024"
+description = "The App Store build's in-app purchase, through StoreKit 2"
+license = "PolyForm-Noncommercial-1.0.0"
+publish = false
+
+[features]
+# Compiles the Swift half; without it, and on other systems, only the types are here.
+appstore = []

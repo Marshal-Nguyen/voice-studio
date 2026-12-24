@@ -1,0 +1,379 @@
+//! Non-generic native window host, wrapping a type-erased [`WindowApp`].
+
+use std::cell::RefCell;
+use std::rc::Rc;
+use std::sync::{Arc, Weak};
+
+use winit::keyboard::ModifiersState;
+
+use super::file_drop::FileDrop;
+use super::handle::WindowHandle;
+use super::state::{Life, ReopenState, Rest};
+use super::surface::Win;
+use super::{WakeGate, sync_screen_origin_core};
+use crate::frame::clock::FrameClock;
+use crate::frame::surface_stats::SurfaceMeter;
+use crate::render::{Gpu, Renderer};
+use crate::runtime::Waker;
+use crate::time::Instant;
+use crate::tooling::{Args, Chrome};
+use crate::windows::WindowOptions;
+
+pub(in crate::window) mod after_presented;
+pub(in crate::window) mod any_host;
+pub(in crate::window) mod app;
+pub(in crate::window) mod create;
+pub(in crate::window) mod draw;
+pub(in crate::window) mod events;
+pub(in crate::window) mod gpu_loss;
+mod init;
+pub(in crate::window) mod inspect;
+pub(in crate::window) mod lifecycle;
+pub(in crate::window) mod render;
+pub(in crate::window) mod shared;
+pub(in crate::window) mod shell_requests;
+pub(in crate::window) mod stepping;
+pub(in crate::window) mod window_script;
+
+#[cfg(test)]
+#[path = "host/frame_move_tests.rs"]
+mod frame_move_tests;
+#[cfg(test)]
+#[path = "host/park_gpu_tests.rs"]
+mod park_gpu_tests;
+
+pub(in crate::window) use app::{CompositorFrame, WindowApp};
+use init::{HostInit, HostWaker};
+
+/// The only parts of `AppSpec<S>` the window host reads after construction.
+#[derive(Clone, Copy, Debug)]
+pub(in crate::window) struct SpecGeometry {
+    pub title: &'static str,
+    pub size: (f32, f32),
+    pub min_size: Option<(f32, f32)>,
+}
+
+pub(in crate::window) struct Host {
+    /// The app's waker ran and its event isn't handled yet (`WakeEvent::App`): work it brought (a
+    /// streamed token, a tool's result) may already be readable, so no frame is loop-only until
+    /// the event's `drain` has polled it.
+    pub(in crate::window) app_woken: WakeGate,
+    /// `App::chrome`, as the app set it (`chrome::frame_chrome` lays a titlebar over it).
+    pub(in crate::window) chrome: Chrome,
+    /// `App::titlebar`, unless the window is borderless.
+    pub(in crate::window) titlebar: Option<crate::Titlebar>,
+    pub(in crate::window) options: WindowOptions,
+    /// Explicit logical outer position (`App::logical_position`, `WindowHandle::set_logical_position`).
+    pub(in crate::window) logical_position: Option<(f64, f64)>,
+    /// Centre the window on its screen at initial creation (`App::centered`).
+    pub(in crate::window) centered: bool,
+    pub(in crate::window) placement: Option<crate::windows::PlaceRequest>,
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+    pub(in crate::window) macos_window: crate::MacWindowOptions,
+    #[cfg_attr(not(target_os = "windows"), allow(dead_code))]
+    pub(in crate::window) windows_window: crate::WindowsWindowOptions,
+    #[cfg_attr(not(any(target_os = "windows", target_os = "macos")), allow(dead_code))]
+    pub(in crate::window) exclude_from_capture: Option<bool>,
+    /// Per-window native color scheme (`App::color_scheme`, `Tx::set_color_scheme`,
+    /// `WindowHandle::set_color_scheme`), retained across native window recreation.
+    pub(in crate::window) color_scheme: crate::ColorScheme,
+    /// Requested whole-window system backdrop (`App::window_backdrop`, `Tx::set_window_backdrop`,
+    /// `WindowHandle::set_window_backdrop`), retained across native window recreation.
+    pub(in crate::window) window_backdrop: crate::WindowBackdrop,
+    /// Pending automatic opaque -> transparent switch triggered by `set_window_backdrop` while a
+    /// `CpuFirst` window was still waiting for background GPU handover.
+    #[cfg_attr(not(any(target_os = "windows", target_os = "linux")), allow(dead_code))]
+    pub(in crate::window) backdrop_wants_transparent: bool,
+    /// `true` only while `Host::recreate_for_transparency` calls `try_create`, so Windows holds
+    /// its cloak with DWM transitions suppressed and X11 keeps the replacement window unmapped
+    /// until its first frame lands.
+    #[cfg_attr(not(any(target_os = "windows", x11)), allow(dead_code))]
+    pub(in crate::window) recreating_for_transparency: bool,
+    /// Fixed edge or corner for programmatic/content resizes (`App::resize_anchor`,
+    /// `Tx::set_resize_anchor`, `WindowHandle::set_resize_anchor`), retained across recreation.
+    pub(in crate::window) resize_anchor: crate::ResizeAnchor,
+    /// Content aspect ratio (`App::aspect_ratio`, `Tx::set_window_aspect_ratio`,
+    /// `WindowHandle::set_aspect_ratio`), retained across native window recreation.
+    #[cfg_attr(not(any(target_os = "macos", target_os = "windows", all(unix, not(target_os = "ios"), not(target_os = "android")))), allow(dead_code))]
+    pub(in crate::window) aspect_ratio: Option<(f32, f32)>,
+    /// Optional macOS swap-chain frame latency (`App::frame_latency`).
+    pub(in crate::window) frame_latency: Option<u32>,
+    /// Opt-in wide-color extended-range linear sRGB surface (`App::wide_color`).
+    pub(in crate::window) wide_color: bool,
+    /// Swap-chain vsync on desktop platforms (`App::vsync`, default `true`).
+    pub(in crate::window) vsync: bool,
+    /// Last winit theme applied to the live `self.win`, avoiding redundant `set_theme` calls.
+    pub(in crate::window) applied_theme: Option<winit::window::Theme>,
+    pub(in crate::window) native_handle: WindowHandle,
+    pub(in crate::window) hooks: super::geometry::WindowHooks,
+    pub(in crate::window) frame_reports: crate::frame::encoded::FrameReports,
+    pub(in crate::window) observability: crate::frame::stage::HostObservability,
+    pub(in crate::window) frame_presented: crate::frame::presented::FramePresentReports,
+    pub(in crate::window) after_presented: crate::frame::after_presented::AfterPresentedTracker,
+    pub(in crate::window) wake: Waker,
+    #[cfg(target_os = "macos")]
+    pub(in crate::window) pacing_config: PacingConfig,
+    /// Shown, hidden or closed for good; `win` holds the window while it has one.
+    pub(in crate::window) life: Life,
+    /// False for windows `App::window` added: they live as long as the loop, never keep it.
+    pub(in crate::window) keeps_loop: bool,
+    pub(in crate::window) geometry: SpecGeometry,
+    /// The last sample `App::on_window_geometry` heard.
+    pub(in crate::window) geometry_watch: super::geometry::GeometryWatch,
+    /// Coalesced dirty watcher for `App::on_placement`.
+    pub(in crate::window) placement_watch: super::placement::PlacementWatch,
+    pub(in crate::window) args: Args,
+    pub(in crate::window) keep_running: bool,
+    /// True for windows opened dynamically (`open_window` / `open_shared_window`): a failed first
+    /// create always finishes the host and frees its key, even when `keep_running` is set.
+    pub(in crate::window) dynamic: bool,
+    /// What the window still owes after its first frame (`post_frame`).
+    #[cfg(target_os = "windows")]
+    pub(in crate::window) chores: super::win32::post_frame::Chores,
+    /// Its close ends the app (`Windows::window_event`): the last window of a fast-exiting app.
+    pub(in crate::window) ends_app: bool,
+    /// `on_close` already ran for a non-`keep_running` close (including a last-main-window close
+    /// kept visible for `on_quit_cleanup`), so `terminate` must not invoke `on_close` again.
+    pub(in crate::window) closed_for_quit_cleanup: bool,
+    /// Whether a turn is inside `App::turn_scope` now.
+    pub(in crate::window) turn: any_host::Turn,
+    /// Its place among the windows receiving links (`App::on_open_url`) and files (`App::on_open_files`).
+    pub(in crate::window) _incoming: crate::open_url::incoming::Listeners,
+    pub(in crate::window) release_gpu: bool,
+    #[cfg(any(target_os = "windows", target_os = "linux", target_os = "macos"))]
+    pub(in crate::window) cpu_first: crate::CpuFirst,
+    pub(in crate::window) keyboard_dispatch: crate::KeyboardDispatch,
+    pub(in crate::window) pointer_dispatch: crate::PointerDispatch,
+    #[cfg(target_os = "windows")]
+    pub(in crate::window) resize_sync: crate::ResizeSync,
+    /// Per-window terminal GPU-loss state (`App::gpu_loss_policy`).
+    pub(in crate::window) terminal_loss: crate::render::loss_latch::TerminalLoss,
+    /// Per-window one-shot device-loss wake guard under `GpuLossPolicy::Recover` (drops before `gpu`).
+    pub(in crate::window) recover_wake: gpu_loss::RecoverLossWake,
+    pub(in crate::window) prewarm_effects: crate::PrewarmEffects,
+    pub(in crate::window) open_at_start: bool,
+    /// `App::float_on_open`: each window maps at a fixed size, then takes its own limits.
+    #[cfg_attr(not(all(unix, not(target_os = "macos"), not(target_os = "ios"), not(target_os = "android"))), allow(dead_code))]
+    pub(in crate::window) float_on_open: bool,
+    /// `App::app_id`: per-window Wayland `app_id` / X11 `WM_CLASS` override; falls back to `rune::set_app_id`.
+    #[cfg_attr(not(all(unix, not(target_os = "macos"), not(target_os = "ios"), not(target_os = "android"))), allow(dead_code))]
+    pub(in crate::window) app_id: Option<String>,
+    /// `App::flash_wait`: bounded Wayland wait for `flash(true)` before programmatic close/quit.
+    #[cfg_attr(not(all(unix, not(target_os = "macos"), not(target_os = "ios"), not(target_os = "android"))), allow(dead_code))]
+    pub(in crate::window) flash_wait: Option<std::time::Duration>,
+    /// Deferred programmatic close waiting for an in-flight Wayland `flash(true)` confirmation.
+    #[cfg(all(unix, not(target_os = "macos"), not(target_os = "ios"), not(target_os = "android")))]
+    pub(in crate::window) deferred_flash_close: crate::platform::wayland::flash::CloseDefer,
+    pub(in crate::window) transient: crate::window::spec::TransientSpec,
+    /// `App::open_inactive`: the first open leaves focus where it is.
+    pub(in crate::window) open_inactive: bool,
+    /// Opening mode (`App::maximized`, `App::full_screen`) and restored frame across recreation.
+    pub(in crate::window) reopen: ReopenState,
+    pub(in crate::window) shared: Arc<crate::app::SharedCore>,
+    pub(in crate::window) overlay_defaults: crate::overlay::OverlayDefaults,
+    pub(in crate::window) shortcuts: crate::shortcuts::Guard,
+    pub(in crate::window) menus: crate::native_menu::MenuGuard,
+    pub(in crate::window) popup: crate::popup_menu::Presenter,
+    pub(in crate::window) file_dialog: crate::file_dialog::Presenter,
+    pub(in crate::window) app: Box<dyn WindowApp>,
+    /// Before `win` and `gpu`: fields drop in order, and the trace waits for the window's last
+    /// present times.
+    pub(in crate::window) trace: Option<crate::tooling::Trace>,
+    pub(in crate::window) trace_start: Option<Instant>,
+    pub(in crate::window) trace_frames: usize,
+    /// `--window-script`: the script this window replays (`window_script`).
+    pub(in crate::window) window_script: Option<window_script::WindowScript>,
+    /// `--inspect-socket`: per-window synthetic pointer anchor and optional virtual clock.
+    pub(in crate::window) inspect: crate::tooling::inspect_socket::HostInspectState,
+    pub(in crate::window) meter: SurfaceMeter,
+    /// Before `win`: drops and releases the platform hold (including Wayland `zwp_idle_inhibitor_v1`) before `Win` drops.
+    pub(in crate::window) idle_inhibit: crate::platform::idle_inhibit::IdleInhibit,
+    pub(in crate::window) win: Option<Win>,
+    pub(in crate::window) gpu: Option<(Arc<Gpu>, Renderer)>,
+    /// Parked `(Arc<Gpu>, Renderer)` kept across `release_gpu_when_closed` while a live sibling
+    /// still owns the shared `Gpu`, avoiding D3D12 PSO recompilation and handle churn on reopen.
+    #[cfg(not(any(target_os = "macos", target_arch = "wasm32")))]
+    pub(in crate::window) parked_gpu: Option<(Arc<Gpu>, Renderer)>,
+    pub(in crate::window) initial_gpu: Option<Arc<Gpu>>,
+    pub(in crate::window) gpu_pool: Rc<RefCell<Weak<Gpu>>>,
+    /// A window has shown before: the next one opens settled.
+    pub(in crate::window) shown: bool,
+    /// Why the first window couldn't be created when this host won't stay alive without one.
+    pub(in crate::window) startup_error: Option<String>,
+    pub(in crate::window) started: bool,
+    pub(in crate::window) clock: FrameClock,
+    pub(in crate::window) idle: bool,
+    /// Non-blocking redraw hold armed by `Tx::hold_frame` while waiting for an off-thread reply.
+    pub(in crate::window) frame_hold: super::state::FrameHoldState,
+    /// Whether the renderer holds what it gives back at rest (`rest`).
+    pub(in crate::window) rest: Rest,
+    /// What the GPU still has in flight after a give-back at rest (`give_back`), retired on later
+    /// turns without waiting on the UI thread.
+    pub(in crate::window) retire: super::retire::Retire,
+    pub(in crate::window) mods: ModifiersState,
+    pub(in crate::window) control_click: bool,
+    pub(in crate::window) files: FileDrop,
+    pub(in crate::window) clipboard: crate::clipboard::Client,
+    pub(in crate::window) frame_capture: crate::frame::capture::CaptureClient,
+    pub(in crate::window) subtree_readbacks: crate::render::subtree_readback::SubtreeReadbackQueue,
+    pub(in crate::window) secure_input: crate::input::secure_input::SecureInput,
+    pub(in crate::window) ime: crate::input::host_events::ImeSync,
+    /// While a new window's first frame is drawn: its text input starts once that frame is with
+    /// the window server, not inside it. On macOS, allowing the IME for a window of the app in
+    /// front (one started from the Dock) loads AppKit's text input services: about 15,000 µs.
+    pub(in crate::window) ime_waits: bool,
+    /// macOS, while a new window's first frame is drawn: its display link is made once that
+    /// frame is with the window server. The frame is drawn at once, unpaced, and making the
+    /// link asks the window server three times (about 2,000 µs).
+    #[cfg(target_os = "macos")]
+    pub(in crate::window) pacing_waits: bool,
+    #[cfg_attr(target_os = "macos", allow(dead_code))]
+    pub(in crate::window) wayland: bool,
+    /// The frame moving or jumping to where a handler asked (`stepping::FrameMove`).
+    pub(in crate::window) frame_move: Option<stepping::FrameMove>,
+    /// Present times of every window this host opens while tracing.
+    #[cfg(target_os = "macos")]
+    pub(in crate::window) present_log: Option<Arc<crate::frame::present_time::metal::Log>>,
+    #[cfg(target_os = "macos")]
+    pub(in crate::window) frame_wake: Waker,
+}
+
+impl Host {
+    /// Notes live user input reaching this window so an opt-in `App::ambient_fps` or
+    /// `App::unfocused_fps` cap lifts immediately on the next display refresh and active
+    /// `FrameEncoded::input_to_frame` consumers track per-window dispatch latency.
+    pub(in crate::window) fn note_input(&mut self, at: Instant) {
+        #[cfg(target_os = "macos")]
+        if let Some(w) = &mut self.win
+            && let Some(pacing) = &mut w.native.pacing
+        {
+            pacing.note_input(at);
+        }
+        self.frame_reports.note_input_dispatch(at);
+    }
+
+    /// Calls [`Self::note_input`] with `crate::time::now()` only when macOS display pacing or an
+    /// active frame-report consumer needs the timestamp (avoiding extra clock reads when off).
+    pub(in crate::window) fn note_input_now(&mut self) {
+        #[cfg(target_os = "macos")]
+        let needs_pacing = self.win.as_ref().is_some_and(|w| w.native.pacing.is_some());
+        #[cfg(not(target_os = "macos"))]
+        let needs_pacing = false;
+        if needs_pacing || self.frame_reports.wants_input_clock() {
+            self.note_input(crate::time::now());
+        } else {
+            self.frame_reports.clear_input();
+        }
+    }
+
+    /// Tells the runtime where the window's content is on screen, drawing a frame when that
+    /// moves an `El::on_screen_layout` element.
+    pub(in crate::window) fn sync_origin(&mut self) {
+        let Some(w) = &self.win else { return };
+        if sync_screen_origin_core(self.app.rt_mut(), &w.window) {
+            w.request_redraw();
+        }
+    }
+
+    /// Captures the live native window's state and restored bounds into `self.reopen` so a
+    /// window recreated after hide/release or Wayland unmapping opens the same way. Skips
+    /// hidden/unopened windows and unconfigured Wayland windows before their first frame.
+    pub(in crate::window) fn record_live_window_state(&mut self) {
+        let Some(w) = self.shown_win() else { return };
+        if self.wayland && !w.first_frame.notified() { return; }
+        let allow_position = self.placement.is_none() && !self.wayland;
+        let track_size = !self.app.rt().host.fit_height();
+        self.reopen.record_live(
+            w.live_state(self.wayland),
+            super::state::reopen::use_physical_size(self.wayland),
+            allow_position,
+            track_size,
+        );
+    }
+
+    /// Effective CPU-first policy for this window, with `RUNE_CPU_FIRST` taking precedence over
+    /// `App::cpu_first` / `WindowSpec::cpu_first`.
+    #[cfg(any(target_os = "windows", target_os = "linux", target_os = "macos"))]
+    pub(in crate::window) fn effective_cpu_first(&self) -> crate::CpuFirst {
+        self.cpu_first.effective()
+    }
+
+    /// Effective Windows drag-resize sync policy for this window, with `RUNE_RESIZE_SYNC` taking
+    /// precedence over `App::resize_sync` / `WindowSpec::resize_sync`.
+    #[cfg(target_os = "windows")]
+    pub(in crate::window) fn resize_sync_enabled(&self) -> bool {
+        self.resize_sync.effective().is_enabled()
+    }
+
+    /// Publishes what `AppHandle::is_visible` reports.
+    pub(in crate::window) fn publish(&self) {
+        let visible = self.life.shown() && self.win.is_some();
+        self.shared.set_visible(visible);
+    }
+
+    /// Whether this host currently holds a parked `(Arc<Gpu>, Renderer)` ready for reopen.
+    #[cfg(any(target_os = "windows", target_os = "linux"))]
+    pub(in crate::window) fn has_parked_gpu(&self) -> bool {
+        self.parked_gpu.is_some()
+    }
+
+    /// Whether `self.gpu_pool` currently upgrades to the same live `Gpu` instance.
+    #[cfg(not(any(target_os = "macos", target_arch = "wasm32")))]
+    pub(in crate::window) fn gpu_pool_matches(&self, gpu: &Arc<Gpu>) -> bool {
+        self.gpu_pool
+            .borrow()
+            .upgrade()
+            .is_some_and(|pooled| !pooled.is_lost() && Arc::ptr_eq(&pooled, gpu))
+    }
+
+    /// Drops `self.parked_gpu` if the device is lost, the host is terminal-latched, `gpu_pool`
+    /// rotated or cleared, or no live sibling still holds the shared `Gpu`.
+    #[cfg(not(any(target_os = "macos", target_arch = "wasm32")))]
+    pub(in crate::window) fn evict_stale_parked_gpu(&mut self) {
+        let stale = self.parked_gpu.as_ref().is_some_and(|(gpu, _)| {
+            gpu.is_lost()
+                || self.gpu_loss_failed()
+                || Arc::strong_count(gpu) <= 1
+                || !self.gpu_pool_matches(gpu)
+        });
+        if stale {
+            self.parked_gpu = None;
+        }
+    }
+
+    /// Takes a valid parked `(Arc<Gpu>, Renderer)` for instant reuse on reopen, dropping it if stale.
+    #[cfg(not(any(target_os = "macos", target_arch = "wasm32")))]
+    pub(in crate::window::host) fn take_valid_parked_gpu(&mut self) -> Option<(Arc<Gpu>, Renderer)> {
+        self.evict_stale_parked_gpu();
+        self.parked_gpu.take()
+    }
+}
+
+/// Per-window macOS `DisplayLink` pacing configuration carried across link creation and retry.
+#[cfg(target_os = "macos")]
+#[derive(Clone, Copy, Debug)]
+pub(in crate::window) struct PacingConfig {
+    pub(in crate::window) ambient_period: Option<std::time::Duration>,
+    pub(in crate::window) unfocused_period: Option<std::time::Duration>,
+    pub(in crate::window) focused: bool,
+}
+
+#[cfg(target_os = "macos")]
+impl PacingConfig {
+    pub(in crate::window) fn apply(
+        self,
+        pacing: crate::platform::display_link::DisplayLink,
+    ) -> crate::platform::display_link::DisplayLink {
+        pacing
+            .with_ambient_period(self.ambient_period)
+            .with_unfocused_period(self.unfocused_period)
+            .with_focused(self.focused)
+    }
+}
+
+/// `setup`'s waker: `AppHandle::wake`, so a drain that also holds updates that changed nothing
+/// still polls and redraws for it.
+pub(in crate::window) fn setup_waker(shared: &Arc<crate::app::SharedCore>) -> Waker {
+    let shared = shared.clone();
+    Arc::new(move || shared.wake_app())
+}

@@ -1,0 +1,23 @@
+services:
+  mimvox:
+    image: ghcr.io/tarpetos/mimvox:latest
+    container_name: mimvox
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8765:8765"
+    volumes:
+      - mimvox:/data
+    environment:
+      MIMVOX_COMPONENTS: omnivoice
+    shm_size: 2gb
+    # Without an NVIDIA GPU, delete everything below up to "volumes:".
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+
+volumes:
+  mimvox:

@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Usage guide
+    url: https://github.com/tarpetos/mimvox/blob/master/docs/usage.md
+    about: How to install, record, train, speak and redub, with examples and troubleshooting.
+  - name: Questions and ideas
+    url: https://github.com/tarpetos/mimvox/discussions
+    about: Ask how to do something, or suggest an idea.
+  - name: Chat on Discord
+    url: https://discord.gg/Vkcd8dRpQe
+    about: Talk with other users and get quick help.
